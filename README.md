@@ -177,7 +177,7 @@ docs/          documentation technique détaillée (01 à 14)
 |---|---|
 | Alaa Eddine Zamouri | AI Engineering & Computer Vision |
 | Molka Cherni | Data Engineering & MLOps |
-| Sarra Touati | Deployment, CI/CD & Monitoring |
+| Sarra Touati | AI Engineering & Computer Vision & MLOps|
 
 Les deux volets (Deep Learning et Machine Learning tabulaire) sont menés par les trois membres, chacun sur ses propres expériences, comparées dans un MLflow commun.
 
