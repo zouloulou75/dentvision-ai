@@ -1,0 +1,210 @@
+# DentVision AI
+
+**Plateforme intelligente d'aide à l'analyse des radiographies dentaires panoramiques, par Deep Learning et MLOps.**
+
+Projet académique du module MLOps, TEK-UP 2026. Encadrant : Haythem Ghazouani.
+
+> **Avertissement** : DentVision AI est un prototype académique d'aide à la lecture, **pas un dispositif médical**. Il ne doit pas servir à diagnostiquer des patients.
+
+---
+
+## Le projet
+
+La radiographie panoramique montre toute la dentition sur une seule image, mais sa lecture est longue et délicate : lésions petites, contrastes faibles, structures superposées.
+
+**Problématique :** comment automatiser la détection des anomalies dentaires tout en garantissant la fiabilité, la traçabilité et l'évolution des modèles de Machine Learning ?
+
+DentVision AI combine :
+
+| Volet | Rôle |
+|---|---|
+| **Computer Vision** | YOLO11 détecte et localise 4 anomalies : carie, carie profonde, lésion périapicale, dent incluse |
+| **Machine Learning tabulaire** | second avis sur une dent sélectionnée, à partir de mesures de sa région |
+| **Plateforme web** | radiographie annotée, dentition 3D interactive (numérotation FDI), rapport |
+| **MLOps** | versionnage des données, suivi des expériences, API, conteneurs, CI/CD, monitoring de la dérive |
+
+## État d'avancement
+
+| Statut | Composants |
+|---|---|
+| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; tests automatisés |
+| **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline d'entraînement YOLO11 n / s / m ; suivi MLflow et registre des modèles ; pipeline DVC ; API FastAPI ; Docker ; CI GitHub Actions ; baseline tabulaire |
+| **Planifié** | premier entraînement ; ML tabulaire comparé ; Prefect ; Evidently ; Prometheus et Grafana ; déploiement Blue/Green ; plateforme web 3D |
+
+**Aucun modèle n'a encore été entraîné.** Le point `/predict` de l'API renvoie volontairement HTTP 503 tant qu'aucun modèle validé n'est enregistré.
+
+## Architecture cible
+
+```mermaid
+flowchart LR
+    D[DENTEX<br/>radiographies annotées] --> V[DVC<br/>versionnage des données]
+    V --> Y[YOLO11<br/>détection]
+    V --> S[Scikit-learn<br/>classification tabulaire]
+    Y --> M[MLflow<br/>suivi + registre]
+    S --> M
+    M --> A[FastAPI<br/>API de prédiction]
+    A --> W[Plateforme web<br/>radiographie + 3D]
+    G[GitHub Actions<br/>CI/CD] --> K[Docker] --> A
+    A --> P[Prometheus + Grafana]
+    A --> E[Evidently<br/>dérive]
+    E -. réentraînement contrôlé<br/>validation humaine .-> O[Prefect<br/>orchestration]
+    O -.-> Y
+    O -.-> S
+```
+
+Un modèle ne passe de « candidate » à « champion » qu'après une validation humaine. Il est ensuite déployé en Blue/Green.
+
+## Données : DENTEX
+
+| | Radiographies | Annotations | Usage |
+|---|---|---|---|
+| Entraînement (`quadrant-enumeration-disease`) | 705 → **677 retenues** | **3 521** | Train **537** / Dev **140** (stratification multilabel, seed 42) |
+| Validation officielle | 50 | 182 | évaluation finale uniquement |
+| Test officiel | 250 | 1 600 polygones (taxonomie différente) | benchmark, jamais pour l'entraînement |
+
+**Classes :**
+
+| Classe | Annotations | Part |
+|---|---|---|
+| Caries | 2 184 | 62,0 % |
+| Impacted | 604 | 17,2 % |
+| Deep Caries | 575 | 16,3 % |
+| Periapical Lesion | 158 | 4,5 % |
+
+**Exclusions :**
+- 27 radiographies sans annotation, qu'on ne suppose pas saines ;
+- 1 radiographie identique à une image du test.
+
+### Les données ne sont pas dans ce dépôt
+DENTEX est publié sous licence **CC BY-NC-SA 4.0** : chaque membre le télécharge depuis la source officielle, sans le redistribuer ici.
+
+1. Récupérer les archives :
+   - `training_data.zip` et `validation_data.zip` sur [Zenodo 7812323](https://zenodo.org/records/7812323) ;
+   - `test_data.zip` sur Hugging Face, `ibrahimhamamci/DENTEX`.
+2. Vérifier l'empreinte MD5 de chaque archive par rapport à celle affichée par la source (voir [docs/14](docs/14-LICENCES.md)).
+3. Placer les fichiers ainsi, **sans les extraire** : le code lit les images directement dans les archives.
+
+```text
+data/raw/dentex/
+├── training_data.zip                         # 10,9 Go
+├── train_quadrant_enumeration_disease.json   # extrait de training_data.zip
+├── validation_data.zip                       # 150 Mo
+├── validation_triple.json
+└── test_data.zip                             # 765 Mo (benchmark)
+```
+
+Les données dérivées sont reproductibles à l'identique : labels YOLO, partitions dans `data/splits/`, table tabulaire. Les commandes ci-dessous les régénèrent.
+
+## Installation
+
+Il faut Python 3.11 ou plus récent.
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e '.[dev,serving]'
+```
+
+| Profil | Contenu |
+|---|---|
+| `dev` | pytest, couverture, black, flake8 |
+| `serving` | FastAPI, uvicorn |
+| `smoke-cpu` | PyTorch CPU + Ultralytics + MLflow, pour le test technique ; version verrouillée : `requirements/smoke-cpu.lock.txt` |
+| `cv-gpu` | Ultralytics, avec PyTorch CUDA fourni par la machine GPU |
+| `mlops` | MLflow, DVC |
+| `orchestration` | Prefect |
+
+## Utilisation
+
+```bash
+# Données
+python -m src.data.audit_dentex                 # audit des archives (lecture sans extraction)
+python -m src.data.convert_to_yolo \
+  --annotations data/raw/dentex/train_quadrant_enumeration_disease.json \
+  --images-zip data/raw/dentex/training_data.zip \
+  --images-prefix training_data/quadrant-enumeration-disease/xrays/ \
+  --exclude-identical-to data/raw/dentex/validation_data.zip \
+  --exclude-identical-to data/raw/dentex/test_data.zip \
+  --output data/processed/yolo_train
+python -m src.data.split_dataset                # partitions Train / Dev + contrôle des fuites
+python -m src.data.tabular_features             # table tabulaire (une ligne par annotation)
+
+# Computer Vision
+python scripts/check_environment.py             # Python, RAM, disque, GPU / CUDA
+python -m src.data.materialize_yolo --dry-run   # place disque nécessaire, sans rien écrire
+python scripts/run_smoke_test.py                # test technique en dry-run ; --execute pour le lancer
+python -m src.models.train_yolo --experiment yolo11n-baseline --mode full
+python -m src.models.evaluate_yolo --weights <best.pt> --partition dev
+
+# Machine Learning tabulaire
+python -m src.models.tabular_baseline --csv data/processed/tabular/annotation_features.csv \
+  --target diagnosis --group file_name
+
+# API
+uvicorn src.api.main:app --reload               # /health, /predict
+docker build -t dentvision-api . && docker run -p 8000:8000 dentvision-api
+```
+
+Configurations : `configs/dataset.yaml`, `configs/yolo_baseline.yaml` (augmentations réalistes uniquement : aucun retournement, mosaic ni mixup) et `configs/yolo_experiments.yaml`. Les étapes DVC sont décrites dans `dvc.yaml`.
+
+## Qualité
+
+```bash
+pytest                                     # 156 tests réussis ; 9 tests d'intégration à part (-m integration)
+pytest --cov=src                           # 98,44 % de couverture
+black --check src tests && flake8 src tests --max-line-length=88 --extend-ignore=E203,W503
+```
+
+Les tests utilisent des données synthétiques : ils tournent sans aucune radiographie, y compris dans la CI GitHub Actions. Attention, la couverture mesure la qualité du code, pas la performance d'un modèle.
+
+## Structure du dépôt
+
+```text
+src/
+├── data/      audit, conversion YOLO, partitionnement, détection de doublons, matérialisation, table tabulaire
+├── models/    entraînement et évaluation YOLO, suivi MLflow, baseline tabulaire
+├── api/       service FastAPI
+└── utils/     description de l'environnement (Python, RAM, disque, GPU)
+configs/       dataset, YOLO11 baseline et expériences
+scripts/       contrôle de l'environnement, test technique, paquet GPU distant, verrouillage des dépendances
+notebooks/     entraînement sur GPU distant
+tests/         tests unitaires (données synthétiques) et d'intégration
+docs/          documentation technique détaillée (01 à 14)
+```
+
+## Équipe
+
+| Membre | Rôle |
+|---|---|
+| Alaa Eddine Zamouri | AI Engineering & Computer Vision |
+| Molka Cherni | Data Engineering & MLOps |
+| Sarra Touati | Deployment, CI/CD & Monitoring |
+
+Les deux volets (Deep Learning et Machine Learning tabulaire) sont menés par les trois membres, chacun sur ses propres expériences, comparées dans un MLflow commun.
+
+## Documentation
+
+[Synopsis](SYNOPSIS.md) ·
+[Validation du dataset](docs/01-VALIDATION-DATASET.md) ·
+[Architecture](docs/02-ARCHITECTURE.md) ·
+[Feuille de route](docs/03-ROADMAP.md) ·
+[Protocole ML](docs/04-PROTOCOLE-ML.md) ·
+[Checklist MLOps](docs/05-MLOPS-CHECKLIST.md) ·
+[Équipe](docs/06-EQUIPE.md) ·
+[Démarrage](docs/07-DEMARRAGE.md) ·
+[Risques et décisions](docs/08-RISQUES-DECISIONS.md) ·
+[Implémentation](docs/09-IMPLEMENTATION.md) ·
+[Taxonomies](docs/10-DATASET-TAXONOMY.md) ·
+[GPU distant](docs/11-REMOTE-GPU-TRAINING.md) ·
+[Volet tabulaire](docs/12-TABULAR-DATASET-FEASIBILITY.md) ·
+[Audit technique](docs/13-AUDIT-TECHNIQUE.md) ·
+[Licences](docs/14-LICENCES.md)
+
+## Licences et citation
+
+- **Code :** la licence du dépôt n'a pas encore été choisie (décision d'équipe en cours).
+- **Données :** DENTEX, CC BY-NC-SA 4.0, usage non commercial avec attribution.
+- **Ultralytics YOLO11 :** AGPL-3.0. Toute mise à disposition publique du service devra en tenir compte (voir [docs/14](docs/14-LICENCES.md)).
+
+Si vous utilisez DENTEX, citez les auteurs :
+- Hamamci et al., *DENTEX: An Abnormal Tooth Detection with Dental Enumeration and Diagnosis Benchmark for Panoramic X-rays*, arXiv:2305.19112, 2023.
+- Hamamci et al., *Diffusion-Based Hierarchical Multi-Label Object Detection to Analyze Panoramic Dental X-rays*, MICCAI 2023.

@@ -1,0 +1,64 @@
+# YOLO11 baseline for DentVision AI (read by src/models/train_yolo.py and
+# src/models/evaluate_yolo.py). Nothing here runs during Mission 3A.
+
+experiment_name: DentVision-AI-YOLO-Baseline
+run_name: yolo11n-baseline
+model: yolo11n.pt  # pretrained weights file name, looked up in weights_dir
+weights_dir: models/pretrained
+allow_weights_download: false  # true only after the weights licence is accepted
+dataset_config: configs/dataset.yaml
+dataset_dir: data/processed/yolo_dataset  # images/ + labels/ from materialize_yolo
+project: runs/dentvision  # Ultralytics output: checkpoints, plots, results.csv
+
+train:
+  imgsz: 640
+  epochs: 50
+  patience: 10  # early stopping on the development partition
+  seed: 42
+  deterministic: true
+  batch: 16  # -1 lets Ultralytics pick from GPU memory
+  device: auto  # auto | cpu | 0 | 0,1
+  workers: 4
+  save: true
+  save_period: 5  # extra checkpoint every 5 epochs (last.pt is always kept)
+  pretrained: true
+  plots: true
+  val: true
+
+# Radiograph-safe augmentation: only changes a real acquisition could produce.
+augment:
+  hsv_h: 0.0  # greyscale images: hue and saturation carry no information
+  hsv_s: 0.0
+  hsv_v: 0.2  # +/- 20 % brightness: exposure varies between devices
+  degrees: 3.0  # slight head tilt in the panoramic unit
+  translate: 0.05
+  scale: 0.2  # patient size and positioning
+  shear: 0.0
+  perspective: 0.0
+  flipud: 0.0  # forbidden: swaps upper and lower jaw
+  fliplr: 0.0  # kept off: mirrors FDI laterality and the burned-in R/L markers
+  mosaic: 0.0  # forbidden: stitches four partial jaws into a non-anatomical image
+  mixup: 0.0  # forbidden: blends two patients
+  copy_paste: 0.0  # forbidden: pastes lesions where no tooth carries them
+
+smoke:  # technical check only: 1 epoch on a small deterministic subset
+  epochs: 1
+  imgsz: 320
+  batch: 4
+  workers: 0
+  images: {train: 16, dev: 8}
+  dataset_dir: data/processed/yolo_smoke
+
+evaluation:
+  latency_images: 20  # timed one by one after warm-up
+  latency_warmup: 3
+  targets:  # academic objectives, not results
+    mAP50: 0.80
+    mAP50-95: 0.50
+    recall: 0.85
+    precision: 0.80
+
+mlflow:
+  tracking_uri: sqlite:///mlflow.db  # MLFLOW_TRACKING_URI overrides it
+  registered_model_name: dentvision-yolo-detector
+  log_checkpoints: true

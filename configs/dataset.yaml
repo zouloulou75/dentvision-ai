@@ -1,0 +1,37 @@
+# DentVision AI — dataset configuration (read by src/data/split_dataset.py,
+# src/data/materialize_yolo.py, src/models/train_yolo.py and dvc.yaml).
+# Paths are relative to the repository root.
+
+classes: [Impacted, Caries, Periapical Lesion, Deep Caries]  # YOLO ids 0..3
+
+training:  # the only subset used for training and development
+  archive: data/raw/dentex/training_data.zip
+  images_prefix: training_data/quadrant-enumeration-disease/xrays/
+  annotations: data/raw/dentex/train_quadrant_enumeration_disease.json
+  yolo_dir: data/processed/yolo_train  # output of convert_to_yolo (labels + manifest)
+
+benchmark:  # official DENTEX validation: final evaluation only, never training or tuning
+  archive: data/raw/dentex/validation_data.zip
+  images_prefix: validation_data/quadrant_enumeration_disease/xrays/
+  yolo_dir: data/processed/yolo_validation
+
+leakage_references:  # every image here is compared with the training images
+  validation: data/raw/dentex/validation_data.zip
+  test: data/raw/dentex/test_data.zip  # official test: unused until taxonomies are reconciled
+
+split:
+  dev_fraction: 0.20
+  seed: 42
+  min_images_per_class: 5  # each class must reach this many images in each partition
+  output_dir: data/splits
+
+near_duplicates:
+  method: dhash  # difference hash of a greyscale thumbnail, computed in memory
+  hash_size: 16  # 16 x 16 = 256-bit hash
+  # Calibrated on real radiographs (docs/04): re-encoding, 50 % resize and
+  # brightness / contrast changes give <= 5; distinct radiographs >= 37.
+  max_hamming: 12  # pairs at or below this distance are grouped or reported, never deleted
+  workers: 8  # processes used to decode the PNGs
+
+storage:  # safety threshold: no operation may leave less free space than this
+  min_free_gb: 3.0

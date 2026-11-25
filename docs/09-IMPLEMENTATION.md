@@ -1,0 +1,88 @@
+# DentVision AI — Implementation initiale
+
+## Statut honnete
+Ce depot fournit une API executable, des tests, un audit, un inventaire et une conversion COCO -> YOLO des donnees DENTEX. Il **ne fournit pas** de modele dentaire entraine, de predictions cliniques, de pipeline DVC/MLflow/Prefect operationnel, ni de donnees DENTEX dans Git. L'endpoint `/predict` renvoie volontairement HTTP 503.
+
+- **Sujet** : valide par l'enseignant.
+- **Dataset** : conformite aux criteres du guide non etablie (voir `docs/01-VALIDATION-DATASET.md`).
+- **Clinique** : aucune validation ; pas un dispositif medical.
+
+## Installation Linux
+```bash
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -e '.[dev,serving]'
+pytest
+uvicorn src.api.main:app --reload
+```
+Puis ouvrir http://127.0.0.1:8000/docs et http://127.0.0.1:8000/health.
+
+## Audit de DENTEX
+1. Telecharger manuellement la version autorisee depuis https://zenodo.org/records/7812323 ; verifier licence, fichiers et partitions.
+2. Deposer les archives **sans les extraire** dans `data/raw/dentex/` : `validation_data.zip`, `validation_triple.json`, `test_data.zip`, et `training_data.zip` s'il est disponible (audité automatiquement). Ne jamais pousser les images dans Git.
+3. Executer :
+```bash
+python -m src.data.audit_dentex --root data/raw/dentex \
+  --json reports/dentex_audit.json --markdown reports/dentex_audit.md
+python -m src.data.visualize_annotations --split validation --image val_15.png
+```
+4. Lire `reports/dentex_audit.md` : formats, classes, controles d'integrite et avertissements. Le script ne prouve pas la conformite du dataset (licence, patients et fuite restent a verifier).
+
+## Preparation des donnees (Mission 2A)
+```bash
+python -m src.data.build_inventory      # reports/dataset_inventory.csv, annotation_statistics.csv, class_distribution.png
+python -m src.data.convert_to_yolo      # data/processed/yolo_validation/ : labels/, class_mapping.json, manifest.csv, conversion_report.json
+```
+- `build_inventory` : une ligne par image (split, tailles PNG et declarees, nombre d'annotations, etiquettes verbatim, format, version de l'outil). Aucun identifiant patient ni metadonnee d'acquisition n'est invente.
+- `convert_to_yolo` : 4 classes verifiees (id YOLO = id source), une ligne par annotation (plusieurs diagnostics sur une dent restent separes), images sans annotation exclues et listees, coordonnees malformees / classes inconnues / noms de fichiers dangereux / tailles JSON != PNG rejetes et rapportes (code de sortie 1). Sortie identique octet pour octet d'une execution a l'autre ; refuse un dossier de sortie non vide. Option `--copy-images` pour copier les PNG depuis le ZIP.
+- **La conversion de la validation sert uniquement a verifier le pipeline : ne jamais entrainer sur ces images.**
+- Entrainement : les 4 sous-ensembles de `training_data.zip` reutilisent les memes noms (`train_0.png`...). Le convertisseur refuse un nom ambigu ; `--images-prefix` choisit le dossier. `--exclude-identical-to` retire les images identiques octet pour octet a une image d'evaluation.
+```bash
+python -c "import zipfile; open('data/raw/dentex/train_quadrant_enumeration_disease.json', 'wb').write(zipfile.ZipFile('data/raw/dentex/training_data.zip').read('training_data/quadrant-enumeration-disease/train_quadrant_enumeration_disease.json'))"
+python -m src.data.convert_to_yolo \
+  --annotations data/raw/dentex/train_quadrant_enumeration_disease.json \
+  --images-zip data/raw/dentex/training_data.zip \
+  --images-prefix training_data/quadrant-enumeration-disease/xrays/ \
+  --exclude-identical-to data/raw/dentex/validation_data.zip \
+  --exclude-identical-to data/raw/dentex/test_data.zip \
+  --output data/processed/yolo_train
+```
+  Resultat : 3 521/3 529 annotations, 677 fichiers d'etiquettes, 28 images exclues (27 sans annotation, `train_332.png` identique a `test_181.png`).
+- Les taxonomies validation / test sont documentees dans `docs/10-DATASET-TAXONOMY.md`.
+
+## Volet tabulaire
+`src/models/tabular_baseline.py` est un squelette pour un CSV **reellement annote**, pas pour des donnees generees artificiellement. Les lignes issues d'une meme radiographie doivent rester du meme cote du split :
+```bash
+python -m src.models.tabular_baseline --csv data/processed/features.csv --target label --group file_name
+```
+Sans `--group`, le split est stratifie par ligne et n'est valable que pour des lignes independantes. Les caracteristiques reellement disponibles et leurs limites sont listees dans `docs/01-VALIDATION-DATASET.md`. Les tests utilisent uniquement des donnees synthetiques.
+
+## Priorites suivantes
+- Choisir et figer la bibliotheque du detecteur ; copier les 677 images d'entrainement (`--copy-images`, environ 2,8 Go : liberer de l'espace disque) ; reserver une partie de l'entrainement, groupee par image, pour la selection de modele.
+- Pipeline DVC (audit -> inventaire -> conversion) et baseline YOLO suivie dans MLflow, entrainee uniquement sur l'entrainement.
+- Faire valider par un expert la table de correspondance des taxonomies avant toute evaluation sur le test.
+- Construire la table tabulaire a partir des annotations d'entrainement (3 529 lignes) et faire valider sa recevabilite par l'enseignant.
+- DVC remote, MLflow Registry, Prefect 3.x, CML, deployment blue/green et Prometheus.
+
+## Mission 3A (24/11/2026)
+| Étape | Commande | Sortie |
+|---|---|---|
+| Partition | `python -m src.data.split_dataset` | `data/splits/` (manifestes, `split_report.*`, `leakage_report.json`, `dataset_fingerprint.json`, `class_distribution.*`) |
+| Matérialisation | `python -m src.data.materialize_yolo [--smoke] [--dry-run]` | `data/processed/yolo_dataset/` ou `yolo_smoke/` ; refus si le disque manque |
+| Entraînement | `python -m src.models.train_yolo --experiment <nom> --mode smoke\|full [--resume] [--dry-run]` | `runs/dentvision/<run>/` + MLflow (`sqlite:///mlflow.db`) |
+| Évaluation | `python -m src.models.evaluate_yolo --weights <best.pt> --partition dev\|benchmark` | `reports/evaluation_<partition>.json` |
+| Environnement | `python scripts/check_environment.py [--require-gpu]` | code 1 si une exigence manque |
+| Paquet distant | `python scripts/prepare_remote_training.py [--smoke] [--write --licence-reviewed]` | `build/dentvision_remote_bundle_*.zip` |
+| Tabulaire | `python -m src.data.tabular_features` | `data/processed/tabular/annotation_features.csv`, `reports/tabular_feasibility.json` |
+
+Ultralytics et MLflow ne sont importés qu'à l'exécution réelle ; les tests utilisent des substituts, sans téléchargement ni entraînement.
+
+## Mission 3B.1 (24/11/2026)
+```bash
+python scripts/run_smoke_test.py                       # dry-run : 10 étapes vérifiées ou planifiées, rien d'écrit hors reports/
+python scripts/lock_dependencies.py --extras smoke-cpu --python /usr/bin/python3.12
+pytest                                                 # tests unitaires (intégration désactivée par défaut)
+pytest -m integration                                  # tests d'intégration réels (après installation)
+pytest -m "integration or slow"                        # + entraînement d'une époque (poids locaux requis)
+pytest -m gpu                                          # sur un hôte CUDA
+```

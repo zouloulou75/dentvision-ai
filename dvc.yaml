@@ -1,0 +1,125 @@
+# DentVision AI — reproducible pipeline (prepared in Mission 3A, not yet run with DVC).
+# Audit -> Conversion -> Split -> Materialisation -> Training -> Evaluation.
+# No remote is configured. The DENTEX archives are dependencies only (hashed,
+# never copied into the cache). Training and evaluation stages run on a GPU host.
+# Small outputs tracked by Git use cache: false.
+
+stages:
+  audit:
+    cmd: python -m src.data.audit_dentex --root data/raw/dentex --json reports/dentex_audit.json --markdown reports/dentex_audit.md
+    deps:
+      - src/data/audit_dentex.py
+      - data/raw/dentex/validation_data.zip
+      - data/raw/dentex/validation_triple.json
+      - data/raw/dentex/test_data.zip
+      - data/raw/dentex/training_data.zip
+    outs:
+      - reports/dentex_audit.json:
+          cache: false
+      - reports/dentex_audit.md:
+          cache: false
+
+  convert_train:
+    cmd: >-
+      python -m src.data.convert_to_yolo
+      --annotations data/raw/dentex/train_quadrant_enumeration_disease.json
+      --images-zip data/raw/dentex/training_data.zip
+      --images-prefix training_data/quadrant-enumeration-disease/xrays/
+      --exclude-identical-to data/raw/dentex/validation_data.zip
+      --exclude-identical-to data/raw/dentex/test_data.zip
+      --output data/processed/yolo_train
+    deps:
+      - src/data/convert_to_yolo.py
+      - data/raw/dentex/train_quadrant_enumeration_disease.json
+      - data/raw/dentex/training_data.zip
+      - data/raw/dentex/validation_data.zip
+      - data/raw/dentex/test_data.zip
+    outs:
+      - data/processed/yolo_train
+
+  convert_benchmark:
+    cmd: python -m src.data.convert_to_yolo --output data/processed/yolo_validation
+    deps:
+      - src/data/convert_to_yolo.py
+      - data/raw/dentex/validation_triple.json
+      - data/raw/dentex/validation_data.zip
+    outs:
+      - data/processed/yolo_validation
+
+  split:
+    cmd: python -m src.data.split_dataset --config configs/dataset.yaml
+    deps:
+      - src/data/split_dataset.py
+      - src/data/zip_images.py
+      - data/processed/yolo_train
+      - data/raw/dentex/training_data.zip
+      - data/raw/dentex/validation_data.zip
+      - data/raw/dentex/test_data.zip
+    params:
+      - configs/dataset.yaml:
+          - classes
+          - split
+          - near_duplicates
+    outs:
+      - data/splits/train_manifest.csv:
+          cache: false
+      - data/splits/dev_manifest.csv:
+          cache: false
+      - data/splits/split_report.json:
+          cache: false
+      - data/splits/split_report.md:
+          cache: false
+      - data/splits/class_distribution.csv:
+          cache: false
+      - data/splits/class_distribution.png:
+          cache: false
+      - data/splits/leakage_report.json:
+          cache: false
+      - data/splits/dataset_fingerprint.json:
+          cache: false
+
+  materialize:
+    cmd: python -m src.data.materialize_yolo --config configs/dataset.yaml --output data/processed/yolo_dataset
+    deps:
+      - src/data/materialize_yolo.py
+      - data/splits/train_manifest.csv
+      - data/splits/dev_manifest.csv
+      - data/processed/yolo_train
+      - data/processed/yolo_validation
+      - data/raw/dentex/training_data.zip
+      - data/raw/dentex/validation_data.zip
+    outs:
+      - data/processed/yolo_dataset
+
+  train:  # GPU host only
+    cmd: python -m src.models.train_yolo --config configs/yolo_baseline.yaml --mode full
+    deps:
+      - src/models/train_yolo.py
+      - src/models/yolo_common.py
+      - src/models/evaluate_yolo.py
+      - src/models/tracking.py
+      - data/processed/yolo_dataset
+    params:
+      - configs/yolo_baseline.yaml:
+          - model
+          - train
+          - augment
+    outs:
+      - runs/dentvision/yolo11n-baseline/weights/best.pt
+      - runs/dentvision/yolo11n-baseline/weights/last.pt
+
+  evaluate:  # development partition; the benchmark is evaluated once, at the end
+    cmd: >-
+      python -m src.models.evaluate_yolo --config configs/yolo_baseline.yaml
+      --weights runs/dentvision/yolo11n-baseline/weights/best.pt
+      --partition dev --output reports/evaluation_dev.json
+    deps:
+      - src/models/evaluate_yolo.py
+      - runs/dentvision/yolo11n-baseline/weights/best.pt
+      - data/processed/yolo_dataset
+    params:
+      - configs/yolo_baseline.yaml:
+          - evaluation
+    metrics:
+      - reports/evaluation_dev.json:
+          cache: false

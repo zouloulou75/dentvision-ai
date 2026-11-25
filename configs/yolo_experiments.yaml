@@ -1,0 +1,21 @@
+# Planned YOLO11 experiments. Each entry overrides configs/yolo_baseline.yaml.
+# Select one with: python -m src.models.train_yolo --experiment <name>
+
+base: configs/yolo_baseline.yaml
+
+experiments:
+  yolo11n-baseline:
+    role: baseline
+    model: yolo11n.pt
+
+  yolo11s-comparison:
+    role: comparison
+    model: yolo11s.pt
+
+  yolo11m-conditional:
+    role: run only if the GPU allows it
+    model: yolo11m.pt
+    requires:
+      min_gpu_memory_gb: 15  # refused below this, rather than crashing mid-run
+    train:
+      batch: 8

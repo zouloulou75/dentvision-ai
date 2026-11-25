@@ -1,0 +1,50 @@
+# Patterns starting with "/" are anchored to the repo root so that source
+# packages such as src/data/ and src/models/ are never ignored by accident.
+
+# --- Datasets: never in Git (to be tracked with DVC) ---
+# raw archives, derived tables and split manifests come from DENTEX (CC BY-NC-SA 4.0):
+# regenerate them with the CLIs or share them privately, never in this repository
+/data/
+src/data/raw/
+*.zip
+
+# --- Models, experiment tracking, training runs, logs ---
+/models/
+mlruns/
+mlartifacts/
+mlflow.db
+runs/
+*.pt
+*.pth
+*.onnx
+*.pkl
+*.joblib
+logs/
+*.log
+
+# --- Generated reports and figures (regenerate with the CLIs) ---
+/reports/
+# remote training bundles (scripts/prepare_remote_training.py)
+/build/
+# decks and their resources embed DENTEX radiographs (medical images): kept out
+# of Git; re-include radiograph-free files explicitly if the team decides to
+/presentation/
+
+# --- Credentials and secrets ---
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+.dvc/config.local
+
+# --- Python / tooling caches ---
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.ipynb_checkpoints/
