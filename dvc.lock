@@ -1,0 +1,256 @@
+schema: '2.0'
+stages:
+  convert_train:
+    cmd: python -m src.data.convert_to_yolo --annotations 
+      data/raw/dentex/train_quadrant_enumeration_disease.json --images-zip 
+      data/raw/dentex/training_data.zip --images-prefix 
+      training_data/quadrant-enumeration-disease/xrays/ --exclude-identical-to 
+      data/raw/dentex/validation_data.zip --exclude-identical-to 
+      data/raw/dentex/test_data.zip --output data/processed/yolo_train
+    deps:
+    - path: data/raw/dentex/test_data.zip
+      hash: md5
+      md5: 8d809aa83d848ef9512377fccc4bbdfe
+      size: 764834414
+    - path: data/raw/dentex/train_quadrant_enumeration_disease.json
+      hash: md5
+      md5: 3fb1ea36f84e784c3ae0d557cb8ccc37
+      size: 1188275
+    - path: data/raw/dentex/training_data.zip
+      hash: md5
+      md5: eba0c44fa4c6e8ec221db3009eccc1f9
+      size: 10927391529
+    - path: data/raw/dentex/validation_data.zip
+      hash: md5
+      md5: b2a13267740185e42cb59e968bc3ce83
+      size: 149512256
+    - path: src/data/convert_to_yolo.py
+      hash: md5
+      md5: b09f7292ed5bbed439604734c2df5723
+      size: 15223
+    outs:
+    - path: data/processed/yolo_train
+      hash: md5
+      md5: 40c63cec847985820f15a07bb7a1e49a.dir
+      size: 359455
+      nfiles: 680
+  convert_benchmark:
+    cmd: python -m src.data.convert_to_yolo --output 
+      data/processed/yolo_validation
+    deps:
+    - path: data/raw/dentex/validation_data.zip
+      hash: md5
+      md5: b2a13267740185e42cb59e968bc3ce83
+      size: 149512256
+    - path: data/raw/dentex/validation_triple.json
+      hash: md5
+      md5: 9cb83bab2c26e0fb9f62f0f4ed9169f3
+      size: 64409
+    - path: src/data/convert_to_yolo.py
+      hash: md5
+      md5: b09f7292ed5bbed439604734c2df5723
+      size: 15223
+    outs:
+    - path: data/processed/yolo_validation
+      hash: md5
+      md5: 7ec82bfcc06ea476ade7e1b308691867.dir
+      size: 18517
+      nfiles: 49
+  split:
+    cmd: python -m src.data.split_dataset --config configs/dataset.yaml
+    deps:
+    - path: data/processed/yolo_train
+      hash: md5
+      md5: 40c63cec847985820f15a07bb7a1e49a.dir
+      size: 359455
+      nfiles: 680
+    - path: data/raw/dentex/test_data.zip
+      hash: md5
+      md5: 8d809aa83d848ef9512377fccc4bbdfe
+      size: 764834414
+    - path: data/raw/dentex/training_data.zip
+      hash: md5
+      md5: eba0c44fa4c6e8ec221db3009eccc1f9
+      size: 10927391529
+    - path: data/raw/dentex/validation_data.zip
+      hash: md5
+      md5: b2a13267740185e42cb59e968bc3ce83
+      size: 149512256
+    - path: src/data/split_dataset.py
+      hash: md5
+      md5: a7b0b8e3725d2bcd30dfa3e6edcce17e
+      size: 23381
+    - path: src/data/zip_images.py
+      hash: md5
+      md5: 5c21b3cba5f851d97cc282e226e3ea8b
+      size: 2517
+    params:
+      configs/dataset.yaml:
+        classes:
+        - Impacted
+        - Caries
+        - Periapical Lesion
+        - Deep Caries
+        near_duplicates:
+          method: dhash
+          hash_size: 16
+          max_hamming: 12
+          workers: 8
+        split:
+          dev_fraction: 0.2
+          seed: 42
+          min_images_per_class: 5
+          output_dir: data/splits
+    outs:
+    - path: data/splits/class_distribution.csv
+      hash: md5
+      md5: 1af91f03005366e9360f5b53e85a27d9
+      size: 325
+    - path: data/splits/class_distribution.png
+      hash: md5
+      md5: b2b4a18d3036a52e342d9044a0fa115c
+      size: 30742
+    - path: data/splits/dataset_fingerprint.json
+      hash: md5
+      md5: 8cbd2f18404fe97f454fc7997e7fc5e2
+      size: 784
+    - path: data/splits/dev_manifest.csv
+      hash: md5
+      md5: 8dfaef6f90a83d303eab437bf812e016
+      size: 31156
+    - path: data/splits/leakage_report.json
+      hash: md5
+      md5: 1e3110176c5ce0984c53a203a60f3a42
+      size: 2934
+    - path: data/splits/split_report.json
+      hash: md5
+      md5: 413c15a635f28cbc569104e26d0be8e2
+      size: 2853
+    - path: data/splits/split_report.md
+      hash: md5
+      md5: 3427fa4f1f4438f42c923926ab3baa15
+      size: 2299
+    - path: data/splits/train_manifest.csv
+      hash: md5
+      md5: 751f29c8d12562f684c017e4635f6d2c
+      size: 120080
+  audit:
+    cmd: python -m src.data.audit_dentex --root data/raw/dentex --json 
+      reports/dentex_audit.json --markdown reports/dentex_audit.md
+    deps:
+    - path: data/raw/dentex/test_data.zip
+      hash: md5
+      md5: 8d809aa83d848ef9512377fccc4bbdfe
+      size: 764834414
+    - path: data/raw/dentex/training_data.zip
+      hash: md5
+      md5: eba0c44fa4c6e8ec221db3009eccc1f9
+      size: 10927391529
+    - path: data/raw/dentex/validation_data.zip
+      hash: md5
+      md5: b2a13267740185e42cb59e968bc3ce83
+      size: 149512256
+    - path: data/raw/dentex/validation_triple.json
+      hash: md5
+      md5: 9cb83bab2c26e0fb9f62f0f4ed9169f3
+      size: 64409
+    - path: src/data/audit_dentex.py
+      hash: md5
+      md5: f33778b3c7f05d0d4ec6910eccb96e49
+      size: 28004
+    outs:
+    - path: reports/dentex_audit.json
+      hash: md5
+      md5: 6e64699814406c26d3b522d6fa8d6d0c
+      size: 128495
+    - path: reports/dentex_audit.md
+      hash: md5
+      md5: 0238174ddb76420fde5301ebc529b77b
+      size: 7847
+  materialize:
+    cmd: python -m src.data.materialize_yolo --config configs/dataset.yaml 
+      --output data/processed/yolo_dataset
+    deps:
+    - path: data/processed/yolo_train
+      hash: md5
+      md5: 40c63cec847985820f15a07bb7a1e49a.dir
+      size: 359455
+      nfiles: 680
+    - path: data/processed/yolo_validation
+      hash: md5
+      md5: 7ec82bfcc06ea476ade7e1b308691867.dir
+      size: 18517
+      nfiles: 49
+    - path: data/raw/dentex/training_data.zip
+      hash: md5
+      md5: eba0c44fa4c6e8ec221db3009eccc1f9
+      size: 10927391529
+    - path: data/raw/dentex/validation_data.zip
+      hash: md5
+      md5: b2a13267740185e42cb59e968bc3ce83
+      size: 149512256
+    - path: data/splits/dev_manifest.csv
+      hash: md5
+      md5: 8dfaef6f90a83d303eab437bf812e016
+      size: 31156
+    - path: data/splits/train_manifest.csv
+      hash: md5
+      md5: 751f29c8d12562f684c017e4635f6d2c
+      size: 120080
+    - path: src/data/materialize_yolo.py
+      hash: md5
+      md5: 88f7b4996f13b09044497588a433e394
+      size: 9476
+    outs:
+    - path: data/processed/yolo_dataset
+      hash: md5
+      md5: 5c69dabdc0a021201b134ef5896303ba.dir
+      size: 2954778856
+      nfiles: 1447
+  materialize_smoke:
+    cmd: python -m src.data.materialize_yolo --config configs/dataset.yaml 
+      --smoke --output data/processed/yolo_smoke
+    deps:
+    - path: data/processed/yolo_train
+      hash: md5
+      md5: 40c63cec847985820f15a07bb7a1e49a.dir
+      size: 359455
+      nfiles: 680
+    - path: data/processed/yolo_validation
+      hash: md5
+      md5: 7ec82bfcc06ea476ade7e1b308691867.dir
+      size: 18517
+      nfiles: 49
+    - path: data/raw/dentex/training_data.zip
+      hash: md5
+      md5: eba0c44fa4c6e8ec221db3009eccc1f9
+      size: 10927391529
+    - path: data/splits/dev_manifest.csv
+      hash: md5
+      md5: 8dfaef6f90a83d303eab437bf812e016
+      size: 31156
+    - path: data/splits/train_manifest.csv
+      hash: md5
+      md5: 751f29c8d12562f684c017e4635f6d2c
+      size: 120080
+    - path: src/data/materialize_yolo.py
+      hash: md5
+      md5: 88f7b4996f13b09044497588a433e394
+      size: 9476
+    params:
+      configs/yolo_baseline.yaml:
+        smoke:
+          epochs: 1
+          imgsz: 320
+          batch: 4
+          workers: 0
+          images:
+            train: 16
+            dev: 8
+          dataset_dir: data/processed/yolo_smoke
+    outs:
+    - path: data/processed/yolo_smoke
+      hash: md5
+      md5: efda13e9767ac94554415c76b0fba98a.dir
+      size: 94151350
+      nfiles: 49
