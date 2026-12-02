@@ -2,8 +2,18 @@
 
 > La machine locale n'a pas de GPU NVIDIA (`docs/13-AUDIT-TECHNIQUE.md`) : l'entraînement YOLO complet se fait ailleurs. **Aucun GPU gratuit n'est garanti** ; aucune radiographie ne quitte la machine avant la revue de licence (`docs/14-LICENCES.md`).
 
-## Principe
-Le notebook `notebooks/01_remote_gpu_training.ipynb` ne contient aucune logique d'entraînement. Il appelle les modules du projet, livrés dans un paquet autonome :
+## Flux actuel : GitHub + DVC/DagsHub (depuis le 02/12/2026)
+Les données préparées sont versionnées par DVC sur le remote DagsHub (`zouloulou75/dentvision-ai`). Le notebook n'a plus besoin du paquet zip :
+
+1. ouvrir `notebooks/01_remote_gpu_training.ipynb` dans Colab (ou Kaggle), runtime GPU ;
+2. déclarer les secrets `DAGSHUB_USER` et `DAGSHUB_TOKEN` (jamais dans une cellule) ;
+3. exécuter : clone GitHub → `pip install -e ".[remote]"` → `dvc pull materialize [materialize_smoke]` → `train_yolo` → `evaluate_yolo` ;
+4. suivre les runs dans le MLflow de DagsHub : `https://dagshub.com/zouloulou75/dentvision-ai/experiments`.
+
+La section suivante décrit le flux d'origine par paquet zip, conservé pour un serveur sans accès à DagsHub.
+
+## Principe (flux par paquet zip)
+Le notebook ne contient aucune logique d'entraînement. Il appelle les modules du projet, livrés dans un paquet autonome :
 
 ```text
 local                                         distant (GPU)
