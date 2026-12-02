@@ -13,6 +13,7 @@ ORDER = [
     "convert_benchmark",
     "split",
     "materialize",
+    "materialize_smoke",
     "train",
     "evaluate",
 ]
@@ -56,5 +57,12 @@ def test_raw_archives_are_never_stage_outputs():
             assert not path.startswith("data/raw"), path
 
 
-def test_no_remote_is_configured():
-    assert not (REPO / ".dvc" / "config").exists()
+def test_committed_dvc_config_holds_no_credentials():
+    """Remote credentials live in .dvc/config.local, which Git ignores."""
+    config = REPO / ".dvc" / "config"
+    if config.exists():
+        text = config.read_text(encoding="utf-8").lower()
+        for secret in ("password", "token", "secret", "access_key"):
+            assert secret not in text, f".dvc/config must not contain {secret}"
+    ignored = (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert ".dvc/config.local" in ignored
