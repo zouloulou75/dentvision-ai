@@ -13,6 +13,7 @@ ORDER = [
     "convert_benchmark",
     "split",
     "materialize",
+    "materialize_smoke",
     "train",
     "evaluate",
 ]

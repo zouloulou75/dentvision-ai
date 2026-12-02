@@ -207,3 +207,50 @@ stages:
       md5: 5c69dabdc0a021201b134ef5896303ba.dir
       size: 2954778856
       nfiles: 1447
+  materialize_smoke:
+    cmd: python -m src.data.materialize_yolo --config configs/dataset.yaml 
+      --smoke --output data/processed/yolo_smoke
+    deps:
+    - path: data/processed/yolo_train
+      hash: md5
+      md5: 40c63cec847985820f15a07bb7a1e49a.dir
+      size: 359455
+      nfiles: 680
+    - path: data/processed/yolo_validation
+      hash: md5
+      md5: 7ec82bfcc06ea476ade7e1b308691867.dir
+      size: 18517
+      nfiles: 49
+    - path: data/raw/dentex/training_data.zip
+      hash: md5
+      md5: eba0c44fa4c6e8ec221db3009eccc1f9
+      size: 10927391529
+    - path: data/splits/dev_manifest.csv
+      hash: md5
+      md5: 8dfaef6f90a83d303eab437bf812e016
+      size: 31156
+    - path: data/splits/train_manifest.csv
+      hash: md5
+      md5: 751f29c8d12562f684c017e4635f6d2c
+      size: 120080
+    - path: src/data/materialize_yolo.py
+      hash: md5
+      md5: 88f7b4996f13b09044497588a433e394
+      size: 9476
+    params:
+      configs/yolo_baseline.yaml:
+        smoke:
+          epochs: 1
+          imgsz: 320
+          batch: 4
+          workers: 0
+          images:
+            train: 16
+            dev: 8
+          dataset_dir: data/processed/yolo_smoke
+    outs:
+    - path: data/processed/yolo_smoke
+      hash: md5
+      md5: efda13e9767ac94554415c76b0fba98a.dir
+      size: 94151350
+      nfiles: 49

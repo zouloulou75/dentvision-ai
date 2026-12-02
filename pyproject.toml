@@ -18,8 +18,9 @@ cv-cpu = ["torch==2.14.1+cpu", "torchvision==0.29.1+cpu", "ultralytics==8.4.218"
 cv-gpu = ["ultralytics==8.4.218"]
 mlops = ["mlflow==3.18.0", "dvc==3.67.1"]
 orchestration = ["prefect==3.9.4"]
-# Exactly what the remote notebook installs (training + tracking, no DVC).
-remote = ["ultralytics==8.4.218", "mlflow==3.18.0"]
+# Exactly what the remote notebook installs: training, tracking, and DVC to pull
+# the dataset from the DagsHub remote.
+remote = ["ultralytics==8.4.218", "mlflow==3.18.0", "dvc==3.67.1"]
 # Minimal CPU smoke test (scripts/run_smoke_test.py): CV on CPU + MLflow.
 smoke-cpu = ["torch==2.14.1+cpu", "torchvision==0.29.1+cpu", "ultralytics==8.4.218", "mlflow==3.18.0"]
 [tool.setuptools.packages.find]

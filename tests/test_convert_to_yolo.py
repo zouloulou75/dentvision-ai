@@ -166,7 +166,7 @@ def test_written_dataset_is_complete_and_deterministic(dentex_root, tmp_path):
     write_yolo_dataset(json_path, zip_path, first)
     report = write_yolo_dataset(json_path, zip_path, second)
     files = sorted(p.relative_to(first) for p in first.rglob("*") if p.is_file())
-    assert [str(p) for p in files] == [
+    assert [p.as_posix() for p in files] == [
         "class_mapping.json",
         "conversion_report.json",
         "labels/val_0.txt",

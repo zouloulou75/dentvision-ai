@@ -133,7 +133,9 @@ def test_code_files_skip_caches(tmp_path):
 
 
 def test_notebook_reuses_project_modules_without_training_logic():
-    notebook = json.loads((REPO / "notebooks/01_remote_gpu_training.ipynb").read_text())
+    notebook = json.loads(
+        (REPO / "notebooks/01_remote_gpu_training.ipynb").read_text(encoding="utf-8")
+    )
     assert notebook["nbformat"] == 4
     code = "\n".join(
         "".join(c["source"]) for c in notebook["cells"] if c["cell_type"] == "code"

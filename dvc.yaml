@@ -82,6 +82,23 @@ stages:
     outs:
       - data/processed/yolo_dataset
 
+  materialize_smoke:  # small deterministic subset for the remote smoke test
+    cmd: >-
+      python -m src.data.materialize_yolo --config configs/dataset.yaml --smoke
+      --output data/processed/yolo_smoke
+    deps:
+      - src/data/materialize_yolo.py
+      - data/splits/train_manifest.csv
+      - data/splits/dev_manifest.csv
+      - data/processed/yolo_train
+      - data/processed/yolo_validation
+      - data/raw/dentex/training_data.zip
+    params:
+      - configs/yolo_baseline.yaml:
+          - smoke
+    outs:
+      - data/processed/yolo_smoke
+
   train:  # GPU host only
     cmd: python -m src.models.train_yolo --config configs/yolo_baseline.yaml --mode full
     deps:
