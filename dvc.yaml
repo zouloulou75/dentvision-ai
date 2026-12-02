@@ -2,7 +2,8 @@
 # Audit -> Conversion -> Split -> Materialisation -> Training -> Evaluation.
 # No remote is configured. The DENTEX archives are dependencies only (hashed,
 # never copied into the cache). Training and evaluation stages run on a GPU host.
-# Small outputs tracked by Git use cache: false.
+# Outputs derived from DENTEX (reports, split manifests) are cached by DVC and
+# shared through the DVC remote, never committed to Git (CC BY-NC-SA 4.0).
 
 stages:
   audit:
@@ -14,10 +15,8 @@ stages:
       - data/raw/dentex/test_data.zip
       - data/raw/dentex/training_data.zip
     outs:
-      - reports/dentex_audit.json:
-          cache: false
-      - reports/dentex_audit.md:
-          cache: false
+      - reports/dentex_audit.json
+      - reports/dentex_audit.md
 
   convert_train:
     cmd: >-
@@ -61,22 +60,14 @@ stages:
           - split
           - near_duplicates
     outs:
-      - data/splits/train_manifest.csv:
-          cache: false
-      - data/splits/dev_manifest.csv:
-          cache: false
-      - data/splits/split_report.json:
-          cache: false
-      - data/splits/split_report.md:
-          cache: false
-      - data/splits/class_distribution.csv:
-          cache: false
-      - data/splits/class_distribution.png:
-          cache: false
-      - data/splits/leakage_report.json:
-          cache: false
-      - data/splits/dataset_fingerprint.json:
-          cache: false
+      - data/splits/train_manifest.csv
+      - data/splits/dev_manifest.csv
+      - data/splits/split_report.json
+      - data/splits/split_report.md
+      - data/splits/class_distribution.csv
+      - data/splits/class_distribution.png
+      - data/splits/leakage_report.json
+      - data/splits/dataset_fingerprint.json
 
   materialize:
     cmd: python -m src.data.materialize_yolo --config configs/dataset.yaml --output data/processed/yolo_dataset
