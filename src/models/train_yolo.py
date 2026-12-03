@@ -71,6 +71,14 @@ def last_checkpoint(config: dict[str, Any], mode: str, root: Path) -> Path | Non
     return path if path.is_file() else None
 
 
+def resumable(checkpoint: Path) -> bool:
+    """False for a finished run: Ultralytics strips the optimizer, sets epoch to -1."""
+    import torch  # only reached on a real resume, where torch is installed
+
+    state = torch.load(checkpoint, map_location="cpu", weights_only=False)  # own run
+    return state.get("optimizer") is not None and state.get("epoch", -1) >= 0
+
+
 def check_resources(config: dict[str, Any], gpu: dict[str, Any], device: str) -> None:
     """Refuse experiments whose ``requires`` the machine cannot meet."""
     needed = config.get("requires", {}).get("min_gpu_memory_gb")
@@ -143,6 +151,12 @@ def train(
     }
     if dry_run:
         return plan
+    if plan["resume_from"] and not resumable(checkpoint):
+        # Ultralytics would silently start a new run on its default dataset (coco8)
+        raise RuntimeError(
+            f"{checkpoint} is a finished training: nothing to resume. Evaluate it, "
+            "or change run_name to train again"
+        )
     weights = (
         str(checkpoint) if resume and checkpoint else resolve_weights(config, root)
     )
