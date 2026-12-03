@@ -12,6 +12,13 @@ experiments:
     role: comparison
     model: yolo11s.pt
 
+  yolo11n-1024:
+    role: resolution test (small lesions shrink a lot at 640 px)
+    model: yolo11n.pt
+    train:
+      imgsz: 1024
+      batch: 8  # fits a 15 GB T4
+
   yolo11m-conditional:
     role: run only if the GPU allows it
     model: yolo11m.pt

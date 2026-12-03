@@ -391,3 +391,33 @@ def test_class_order_is_the_same_everywhere():
     dataset = yaml.safe_load((REPO / "configs/dataset.yaml").read_text())
     assert dataset["classes"] == [VERIFIED_DIAGNOSES[i] for i in range(4)]
     assert dataset["storage"]["min_free_gb"] >= 1
+
+
+def test_resolution_experiment_overrides_size_and_batch():
+    base = REPO / "configs/yolo_baseline.yaml"
+    config = yolo_common.load_config(
+        base, REPO / "configs/yolo_experiments.yaml", "yolo11n-1024"
+    )
+    assert (config["run_name"], config["model"]) == ("yolo11n-1024", "yolo11n.pt")
+    assert (config["train"]["imgsz"], config["train"]["batch"]) == (1024, 8)
+    assert config["train"]["epochs"] == 50  # the rest of the baseline is kept
+
+
+def test_full_training_cli_registers_a_candidate(monkeypatch, capsys):
+    monkeypatch.chdir(REPO)
+    client = object()
+
+    class FakeTracker:
+        def __init__(self, *args):
+            self.mlflow = type("FakeMlflow", (), {"MlflowClient": lambda: client})
+
+    calls = []
+    monkeypatch.setattr(train_yolo, "MlflowTracker", FakeTracker)
+    monkeypatch.setattr(train_yolo, "train", lambda *a, **k: {"run_id": "run-9"})
+    monkeypatch.setattr(
+        train_yolo, "register_candidate", lambda *a: calls.append(a) or "4"
+    )
+    assert train_yolo.main(["--mode", "full"]) == 0
+    assert calls == [(client, "dentvision-yolo-detector", "run-9")]
+    assert '"candidate_version": "4"' in capsys.readouterr().out
+    assert train_yolo.main(["--mode", "smoke"]) == 0 and len(calls) == 1

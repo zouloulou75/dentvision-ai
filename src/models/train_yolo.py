@@ -28,7 +28,7 @@ from typing import Any
 import yaml
 
 from src.models.evaluate_yolo import learning_curves, summarize_metrics
-from src.models.tracking import MlflowTracker, NullTracker
+from src.models.tracking import MlflowTracker, NullTracker, register_candidate
 from src.models.yolo_common import (
     load_config,
     load_yolo_class,
@@ -259,6 +259,13 @@ def main(argv: list[str] | None = None) -> int:
         device=args.device,
         tracker=tracker,
     )
+    if args.mode == "full" and isinstance(tracker, MlflowTracker):
+        # "candidate" only: promotion to "champion" stays a human decision
+        summary["candidate_version"] = register_candidate(
+            tracker.mlflow.MlflowClient(),
+            config["mlflow"]["registered_model_name"],
+            summary["run_id"],
+        )
     print(json.dumps(summary, indent=2, default=str))
     return 0
 
