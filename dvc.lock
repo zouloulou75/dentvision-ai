@@ -254,3 +254,46 @@ stages:
       md5: efda13e9767ac94554415c76b0fba98a.dir
       size: 94151350
       nfiles: 49
+  tabular_features:
+    cmd: python -m src.data.tabular_features --config configs/dataset.yaml 
+      --output data/processed/tabular --report reports/tabular_feasibility.json
+    deps:
+    - path: data/processed/yolo_train
+      hash: md5
+      md5: 1b711e205987a07f68e49a531b06ad07.dir
+      size: 355278
+      nfiles: 680
+    - path: data/raw/dentex/train_quadrant_enumeration_disease.json
+      hash: md5
+      md5: 3fb1ea36f84e784c3ae0d557cb8ccc37
+      size: 1188275
+    - path: data/raw/dentex/training_data.zip
+      hash: md5
+      md5: eba0c44fa4c6e8ec221db3009eccc1f9
+      size: 10927391529
+    - path: data/splits/dev_manifest.csv
+      hash: md5
+      md5: 8dfaef6f90a83d303eab437bf812e016
+      size: 31156
+    - path: data/splits/train_manifest.csv
+      hash: md5
+      md5: 751f29c8d12562f684c017e4635f6d2c
+      size: 120080
+    - path: src/data/tabular_features.py
+      hash: md5
+      md5: a6522c5a74299bc1b8f21a1c2df1db51
+      size: 8952
+    - path: src/data/zip_images.py
+      hash: md5
+      md5: 22c768c43970f0882ce53be2f12eacca
+      size: 2449
+    outs:
+    - path: data/processed/tabular
+      hash: md5
+      md5: be2068beb45e4610c5b26d78f810c552.dir
+      size: 1093404
+      nfiles: 1
+    - path: reports/tabular_feasibility.json
+      hash: md5
+      md5: ca9e5b1e9b749f9f8a62abe733201a13
+      size: 2292

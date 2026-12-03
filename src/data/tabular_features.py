@@ -200,10 +200,14 @@ def main(argv: list[str] | None = None) -> int:
     config = yaml.safe_load(args.config.read_text(encoding="utf-8"))
     frame = build_rows(config, workers=args.workers)
     args.output.mkdir(parents=True, exist_ok=True)
-    frame.to_csv(args.output / "annotation_features.csv", index=False)
+    frame.to_csv(
+        args.output / "annotation_features.csv", index=False, lineterminator="\n"
+    )
     report = analyse(frame)
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    args.report.write_text(
+        json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
     print(
         f"{report['rows']} rows from {report['radiographs']} radiographs; "
         f"written {args.output / 'annotation_features.csv'} and {args.report}"

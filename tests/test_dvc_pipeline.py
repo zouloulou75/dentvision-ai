@@ -12,6 +12,7 @@ ORDER = [
     "convert_train",
     "convert_benchmark",
     "split",
+    "tabular_features",
     "materialize",
     "materialize_smoke",
     "train",

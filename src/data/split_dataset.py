@@ -529,11 +529,11 @@ def write_outputs(result: dict[str, Any], output_dir: Path) -> list[Path]:
     ):
         path = output_dir / name
         text = json.dumps(result[key], indent=2, ensure_ascii=False) + "\n"
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="\n")
         paths.append(path)
     path = output_dir / "split_report.md"
     markdown = _markdown(result["split_report"], result["leakage_report"])
-    path.write_text(markdown, encoding="utf-8")
+    path.write_text(markdown, encoding="utf-8", newline="\n")
     paths.append(path)
     counts = result["split_report"]["images"]
     path = output_dir / "class_distribution.png"
