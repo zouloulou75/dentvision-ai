@@ -44,6 +44,7 @@ scripts/prepare_remote_training.py  ──zip──▶  notebook : décompresse,
 1. Smoke test (1 époque, 16 + 8 radiographies, imgsz 320) pour valider la chaîne.
 2. `yolo11n-baseline` complet (50 époques, patience 10, imgsz 640).
 3. `yolo11s-comparison` ; `yolo11m-conditional` seulement avec un GPU d'au moins 15 Go (sinon refus explicite).
+4. Résolution : `yolo11n-1024`, puis `yolo11s-1024` (batch 8 sur un T4).
 
 ## Plateformes
 | Plateforme | Chemin du paquet | Stockage persistant | Remarque |

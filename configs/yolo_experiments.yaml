@@ -19,6 +19,13 @@ experiments:
       imgsz: 1024
       batch: 8  # fits a 15 GB T4
 
+  yolo11s-1024:
+    role: best model size so far (yolo11s) at the resolution that helped caries
+    model: yolo11s.pt
+    train:
+      imgsz: 1024
+      batch: 8  # same as yolo11n-1024; lower it if CUDA runs out of memory
+
   yolo11m-conditional:
     role: run only if the GPU allows it
     model: yolo11m.pt
