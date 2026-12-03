@@ -287,7 +287,9 @@ def write_yolo_dataset(
         (output / "labels").mkdir(parents=True)
         for name, lines in sorted(result["labels"].items()):
             label_file = output / "labels" / f"{PurePosixPath(name).stem}.txt"
-            label_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            label_file.write_text(
+                "\n".join(lines) + "\n", encoding="utf-8", newline="\n"
+            )
         if copy_images:
             (output / "images").mkdir()
             for name in sorted(result["labels"]):
@@ -312,7 +314,7 @@ def write_yolo_dataset(
         ("conversion_report.json", report),
     ):
         text = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
-        (output / file_name).write_text(text, encoding="utf-8")
+        (output / file_name).write_text(text, encoding="utf-8", newline="\n")
     with (output / "manifest.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=MANIFEST_FIELDS, lineterminator="\n")
         writer.writeheader()

@@ -679,7 +679,7 @@ def main(argv: list[str] | None = None) -> int:
     }
     for path, text in outputs.items():
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="\n")
     print(f"Audit written to {args.json} and {args.markdown}")
     for name in report["missing_inputs"]:
         print(f"MISSING: {args.root / name}")
