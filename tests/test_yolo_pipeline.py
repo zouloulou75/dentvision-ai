@@ -393,12 +393,13 @@ def test_class_order_is_the_same_everywhere():
     assert dataset["storage"]["min_free_gb"] >= 1
 
 
-def test_resolution_experiment_overrides_size_and_batch():
+@pytest.mark.parametrize(
+    "name, model", [("yolo11n-1024", "yolo11n.pt"), ("yolo11s-1024", "yolo11s.pt")]
+)
+def test_resolution_experiment_overrides_size_and_batch(name, model):
     base = REPO / "configs/yolo_baseline.yaml"
-    config = yolo_common.load_config(
-        base, REPO / "configs/yolo_experiments.yaml", "yolo11n-1024"
-    )
-    assert (config["run_name"], config["model"]) == ("yolo11n-1024", "yolo11n.pt")
+    config = yolo_common.load_config(base, REPO / "configs/yolo_experiments.yaml", name)
+    assert (config["run_name"], config["model"]) == (name, model)
     assert (config["train"]["imgsz"], config["train"]["batch"]) == (1024, 8)
     assert config["train"]["epochs"] == 50  # the rest of the baseline is kept
 
