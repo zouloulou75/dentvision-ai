@@ -75,8 +75,21 @@ Un modèle ne passe de « candidate » à « champion » qu'après une validatio
 - 27 radiographies sans annotation, qu'on ne suppose pas saines ;
 - 1 radiographie identique à une image du test.
 
-### Les données ne sont pas dans ce dépôt
-DENTEX est publié sous licence **CC BY-NC-SA 4.0** : chaque membre le télécharge depuis la source officielle, sans le redistribuer ici.
+### Obtenir les données
+Aucune radiographie n'est dans Git. DENTEX est sous licence **CC BY-NC-SA 4.0** (usage non commercial, attribution) : le stockage DVC sur DagsHub doit rester réservé à l'équipe.
+
+**Option 1 — avec DVC (recommandée pour l'équipe).** Les données préparées sont versionnées par DVC sur DagsHub : on récupère seulement ce dont on a besoin.
+
+```bash
+pip install -e '.[mlops]'
+dvc remote modify origin --local user <identifiant DagsHub>     # écrit dans .dvc/config.local, jamais commité
+dvc remote modify origin --local password <jeton DagsHub>
+dvc pull materialize          # dataset YOLO complet : 537 Train / 140 Dev (~2,8 Go)
+dvc pull materialize_smoke    # sous-ensemble du test technique (~94 Mo)
+dvc pull tabular_features     # table du volet tabulaire (~1 Mo, aucune image)
+```
+
+**Option 2 — depuis la source officielle**, pour tout régénérer soi-même :
 
 1. Récupérer les archives :
    - `training_data.zip` et `validation_data.zip` sur [Zenodo 7812323](https://zenodo.org/records/7812323) ;
@@ -93,7 +106,7 @@ data/raw/dentex/
 └── test_data.zip                             # 765 Mo (benchmark)
 ```
 
-Les données dérivées sont reproductibles à l'identique : labels YOLO, partitions dans `data/splits/`, table tabulaire. Les commandes ci-dessous les régénèrent.
+Les données dérivées sont reproductibles à l'identique : labels YOLO, partitions dans `data/splits/`, table tabulaire. `dvc repro` relance les étapes de `dvc.yaml` dont une dépendance a changé, puis `dvc push` envoie les résultats sur DagsHub.
 
 ## Installation
 
