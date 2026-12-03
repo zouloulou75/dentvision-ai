@@ -26,13 +26,13 @@ stages:
       size: 149512256
     - path: src/data/convert_to_yolo.py
       hash: md5
-      md5: b09f7292ed5bbed439604734c2df5723
-      size: 15223
+      md5: f7237ea16426170b8f4e0fd4bf770dfc
+      size: 14915
     outs:
     - path: data/processed/yolo_train
       hash: md5
-      md5: 40c63cec847985820f15a07bb7a1e49a.dir
-      size: 359455
+      md5: 1b711e205987a07f68e49a531b06ad07.dir
+      size: 355278
       nfiles: 680
   convert_benchmark:
     cmd: python -m src.data.convert_to_yolo --output 
@@ -48,21 +48,21 @@ stages:
       size: 64409
     - path: src/data/convert_to_yolo.py
       hash: md5
-      md5: b09f7292ed5bbed439604734c2df5723
-      size: 15223
+      md5: f7237ea16426170b8f4e0fd4bf770dfc
+      size: 14915
     outs:
     - path: data/processed/yolo_validation
       hash: md5
-      md5: 7ec82bfcc06ea476ade7e1b308691867.dir
-      size: 18517
+      md5: 4e718513e229037cbc9ebb142d11fc50.dir
+      size: 18252
       nfiles: 49
   split:
     cmd: python -m src.data.split_dataset --config configs/dataset.yaml
     deps:
     - path: data/processed/yolo_train
       hash: md5
-      md5: 40c63cec847985820f15a07bb7a1e49a.dir
-      size: 359455
+      md5: 1b711e205987a07f68e49a531b06ad07.dir
+      size: 355278
       nfiles: 680
     - path: data/raw/dentex/test_data.zip
       hash: md5
@@ -78,12 +78,12 @@ stages:
       size: 149512256
     - path: src/data/split_dataset.py
       hash: md5
-      md5: a7b0b8e3725d2bcd30dfa3e6edcce17e
-      size: 23381
+      md5: 5dedad3b18a7b6b61fcf5f97e045cce4
+      size: 22820
     - path: src/data/zip_images.py
       hash: md5
-      md5: 5c21b3cba5f851d97cc282e226e3ea8b
-      size: 2517
+      md5: 22c768c43970f0882ce53be2f12eacca
+      size: 2449
     params:
       configs/dataset.yaml:
         classes:
@@ -108,28 +108,28 @@ stages:
       size: 325
     - path: data/splits/class_distribution.png
       hash: md5
-      md5: b2b4a18d3036a52e342d9044a0fa115c
-      size: 30742
+      md5: f4763812788125a08df80b35ed848e0c
+      size: 31017
     - path: data/splits/dataset_fingerprint.json
       hash: md5
-      md5: 8cbd2f18404fe97f454fc7997e7fc5e2
-      size: 784
+      md5: 96c07b79ed5916129442d1b20371f42e
+      size: 772
     - path: data/splits/dev_manifest.csv
       hash: md5
       md5: 8dfaef6f90a83d303eab437bf812e016
       size: 31156
     - path: data/splits/leakage_report.json
       hash: md5
-      md5: 1e3110176c5ce0984c53a203a60f3a42
-      size: 2934
+      md5: a94f8b7581a466d0c2708cc3e93c0bb8
+      size: 2824
     - path: data/splits/split_report.json
       hash: md5
-      md5: 413c15a635f28cbc569104e26d0be8e2
-      size: 2853
+      md5: fb70f7e685a18f4891185ad0fc3052f7
+      size: 2756
     - path: data/splits/split_report.md
       hash: md5
-      md5: 3427fa4f1f4438f42c923926ab3baa15
-      size: 2299
+      md5: 0a7a52602b3daf09a9481dabc37f6e94
+      size: 2258
     - path: data/splits/train_manifest.csv
       hash: md5
       md5: 751f29c8d12562f684c017e4635f6d2c
@@ -156,30 +156,30 @@ stages:
       size: 64409
     - path: src/data/audit_dentex.py
       hash: md5
-      md5: f33778b3c7f05d0d4ec6910eccb96e49
-      size: 28004
+      md5: d12eae6c54dc3196f5d2ec758349e614
+      size: 27328
     outs:
     - path: reports/dentex_audit.json
       hash: md5
-      md5: 6e64699814406c26d3b522d6fa8d6d0c
-      size: 128495
+      md5: 1273749f9ab4899f7954b3aad77216c8
+      size: 125074
     - path: reports/dentex_audit.md
       hash: md5
-      md5: 0238174ddb76420fde5301ebc529b77b
-      size: 7847
+      md5: fe9b6c301c231a98c1597563bf9ec881
+      size: 7634
   materialize:
     cmd: python -m src.data.materialize_yolo --config configs/dataset.yaml 
       --output data/processed/yolo_dataset
     deps:
     - path: data/processed/yolo_train
       hash: md5
-      md5: 40c63cec847985820f15a07bb7a1e49a.dir
-      size: 359455
+      md5: 1b711e205987a07f68e49a531b06ad07.dir
+      size: 355278
       nfiles: 680
     - path: data/processed/yolo_validation
       hash: md5
-      md5: 7ec82bfcc06ea476ade7e1b308691867.dir
-      size: 18517
+      md5: 4e718513e229037cbc9ebb142d11fc50.dir
+      size: 18252
       nfiles: 49
     - path: data/raw/dentex/training_data.zip
       hash: md5
@@ -199,13 +199,13 @@ stages:
       size: 120080
     - path: src/data/materialize_yolo.py
       hash: md5
-      md5: 88f7b4996f13b09044497588a433e394
-      size: 9476
+      md5: 9da4224b8a3e16c2557f820aa47d2e0a
+      size: 9239
     outs:
     - path: data/processed/yolo_dataset
       hash: md5
-      md5: 5c69dabdc0a021201b134ef5896303ba.dir
-      size: 2954778856
+      md5: a86cf0c4100ead6d8fa6eca3d40252a4.dir
+      size: 2954775153
       nfiles: 1447
   materialize_smoke:
     cmd: python -m src.data.materialize_yolo --config configs/dataset.yaml 
@@ -213,13 +213,13 @@ stages:
     deps:
     - path: data/processed/yolo_train
       hash: md5
-      md5: 40c63cec847985820f15a07bb7a1e49a.dir
-      size: 359455
+      md5: 1b711e205987a07f68e49a531b06ad07.dir
+      size: 355278
       nfiles: 680
     - path: data/processed/yolo_validation
       hash: md5
-      md5: 7ec82bfcc06ea476ade7e1b308691867.dir
-      size: 18517
+      md5: 4e718513e229037cbc9ebb142d11fc50.dir
+      size: 18252
       nfiles: 49
     - path: data/raw/dentex/training_data.zip
       hash: md5
@@ -235,8 +235,8 @@ stages:
       size: 120080
     - path: src/data/materialize_yolo.py
       hash: md5
-      md5: 88f7b4996f13b09044497588a433e394
-      size: 9476
+      md5: 9da4224b8a3e16c2557f820aa47d2e0a
+      size: 9239
     params:
       configs/yolo_baseline.yaml:
         smoke:
@@ -251,8 +251,8 @@ stages:
     outs:
     - path: data/processed/yolo_smoke
       hash: md5
-      md5: efda13e9767ac94554415c76b0fba98a.dir
-      size: 94151350
+      md5: 69a697261338e027c4001d48b0738c20.dir
+      size: 94151233
       nfiles: 49
   tabular_features:
     cmd: python -m src.data.tabular_features --config configs/dataset.yaml 
