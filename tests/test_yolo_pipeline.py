@@ -254,15 +254,34 @@ def test_full_run_is_tracked(config):
     assert {"best.pt", "last.pt", "results.csv", "results.png"} <= logged
 
 
-def test_existing_checkpoint_needs_explicit_resume(config):
+def test_existing_checkpoint_needs_explicit_resume(config, monkeypatch):
     train_yolo.train(config, yolo_class=FakeYOLO, environment=ENV)
     with pytest.raises(FileExistsError, match="--resume"):
         train_yolo.train(config, yolo_class=FakeYOLO, environment=ENV)
+    monkeypatch.setattr(train_yolo, "resumable", lambda path: True)
     summary = train_yolo.train(
         config, resume=True, yolo_class=FakeYOLO, environment=ENV
     )
     assert summary["resume_from"].endswith("last.pt")
     assert FakeYOLO.instances[-1].calls[0] == ("train", {"resume": True})
+
+
+def test_finished_checkpoint_is_never_resumed(config, monkeypatch):
+    """Ultralytics would otherwise retrain on its default dataset (coco8)."""
+    train_yolo.train(config, yolo_class=FakeYOLO, environment=ENV)
+    monkeypatch.setattr(train_yolo, "resumable", lambda path: False)
+    calls = len(FakeYOLO.instances)
+    with pytest.raises(RuntimeError, match="finished training"):
+        train_yolo.train(config, resume=True, yolo_class=FakeYOLO, environment=ENV)
+    assert len(FakeYOLO.instances) == calls  # refused before loading any model
+
+
+def test_ultralytics_own_mlflow_callback_is_disabled(monkeypatch):
+    settings = {}
+    fake = type("FakeUltralytics", (), {"YOLO": "YOLO", "settings": settings})
+    monkeypatch.setattr(yolo_common.importlib, "import_module", lambda name: fake)
+    assert yolo_common.load_yolo_class() == "YOLO"
+    assert settings == {"mlflow": False}
 
 
 def test_missing_dataset_and_unknown_mode_are_errors(config, tmp_path):

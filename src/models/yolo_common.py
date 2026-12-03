@@ -156,9 +156,13 @@ def write_data_yaml(
 def load_yolo_class() -> Any:
     """Import ``ultralytics.YOLO``; explains how to install it when missing."""
     try:
-        return importlib.import_module("ultralytics").YOLO
+        ultralytics = importlib.import_module("ultralytics")
     except ModuleNotFoundError as error:
         raise ModuleNotFoundError(
             "ultralytics is not installed: pip install -e '.[remote]' "
             "(see docs/11-REMOTE-GPU-TRAINING.md)"
         ) from error
+    # MlflowTracker already logs every run; Ultralytics' own MLflow callback opens a
+    # second run, which DagsHub rejects (INVALID_PARAMETER_VALUE)
+    ultralytics.settings.update({"mlflow": False})
+    return ultralytics.YOLO
