@@ -1,7 +1,7 @@
-# DentVision AI — reproducible pipeline (prepared in Mission 3A, not yet run with DVC).
-# Audit -> Conversion -> Split -> Materialisation -> Training -> Evaluation.
-# No remote is configured. The DENTEX archives are dependencies only (hashed,
-# never copied into the cache). Training and evaluation stages run on a GPU host.
+# DentVision AI — reproducible pipeline.
+# Audit -> Conversion -> Split -> Tabular features / Materialisation -> Training -> Evaluation.
+# Remote: DagsHub (.dvc/config; credentials in .dvc/config.local). The DENTEX archives are
+# dependencies only (hashed, never copied into the cache). Training and evaluation run on a GPU host.
 # Outputs derived from DENTEX (reports, split manifests) are cached by DVC and
 # shared through the DVC remote, never committed to Git (CC BY-NC-SA 4.0).
 
@@ -68,6 +68,22 @@ stages:
       - data/splits/class_distribution.png
       - data/splits/leakage_report.json
       - data/splits/dataset_fingerprint.json
+
+  tabular_features:  # CPU only: one row per retained annotation, for the classical ML branch
+    cmd: >-
+      python -m src.data.tabular_features --config configs/dataset.yaml
+      --output data/processed/tabular --report reports/tabular_feasibility.json
+    deps:
+      - src/data/tabular_features.py
+      - src/data/zip_images.py
+      - data/raw/dentex/train_quadrant_enumeration_disease.json
+      - data/raw/dentex/training_data.zip
+      - data/processed/yolo_train
+      - data/splits/train_manifest.csv
+      - data/splits/dev_manifest.csv
+    outs:
+      - data/processed/tabular
+      - reports/tabular_feasibility.json
 
   materialize:
     cmd: python -m src.data.materialize_yolo --config configs/dataset.yaml --output data/processed/yolo_dataset
