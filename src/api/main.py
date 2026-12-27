@@ -7,6 +7,8 @@ trusted: loading a joblib file can execute code. Restart to load a new model.
 
 ``/detect`` runs the YOLO detector on an uploaded radiograph (src/api/detector.py)
 and also answers 503 without weights.
+
+``/metrics`` exposes counters for Prometheus (src/monitoring/metrics.py).
 """
 
 import math
@@ -18,10 +20,12 @@ from typing import Annotated, Any
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, Response, UploadFile
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
 from src.api.detector import MAX_BYTES, load_detector, read_radiograph
+from src.monitoring import metrics
 
 DEFAULT_MODEL = "models/tabular/model.joblib"
 DISCLAIMER = (
@@ -63,10 +67,16 @@ def load_model() -> dict[str, Any] | None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.model = load_model()
     app.state.detector = load_detector()
+    model, detector = app.state.model, app.state.detector
+    metrics.record_models(
+        model["pipeline"].classes_ if model else None,
+        detector.class_names if detector else None,
+    )
     yield
 
 
 app = FastAPI(title="DentVision AI", version="0.1.0", lifespan=lifespan)
+app.middleware("http")(metrics.measure_request)
 app.state.model = None
 app.state.detector = None
 
@@ -131,6 +141,11 @@ def health() -> dict[str, str]:
     }
 
 
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics() -> Response:
+    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
 @app.post("/predict")
 def predict(payload: TabularRequest) -> Prediction:
     model = app.state.model
@@ -151,8 +166,10 @@ def predict(payload: TabularRequest) -> Prediction:
     probabilities = {
         str(label): float(score) for label, score in zip(pipeline.classes_, scores)
     }
+    prediction = max(probabilities, key=probabilities.__getitem__)
+    metrics.PREDICTIONS.labels(prediction).inc()
     return Prediction(
-        prediction=max(probabilities, key=probabilities.__getitem__),
+        prediction=prediction,
         probabilities=probabilities,
         status=model["status"],
     )
@@ -176,8 +193,10 @@ def detect(
         image = read_radiograph(data)
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
+    detections = detector.detect(image, min_confidence)
+    metrics.record_detections(detections)
     return DetectionResponse(
         image_width=image.width,
         image_height=image.height,
-        detections=detector.detect(image, min_confidence),
+        detections=detections,
     )

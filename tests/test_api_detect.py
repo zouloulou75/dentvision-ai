@@ -20,6 +20,7 @@ class FakeYOLO:
 
     def __init__(self, weights):
         self.overrides = {"imgsz": 1024}
+        self.names = NAMES
 
     def predict(self, image, **options):
         FakeYOLO.calls.append({"size": image.size, "mode": image.mode, **options})
