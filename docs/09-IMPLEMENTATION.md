@@ -110,11 +110,36 @@ Les ecarts sont faibles : deux entrainements de yolo11s a 640 px donnent 0,453 e
 2. Tableau de bord : http://localhost:3000, sans mot de passe et en lecture seule. Prometheus : http://localhost:9090.
 3. `docker compose down` arrete tout et garde l'historique (15 jours) ; `docker compose down -v` l'efface.
 
-Le tableau de bord montre l'etat de l'API et des modeles, les requetes par minute, le temps de reponse (95e centile), les refus et erreurs, les anomalies par type, le nombre moyen d'anomalies par radio et la confiance moyenne de YOLO. Ces deux derniers graphiques donnent un premier signal de changement, pas un test statistique de derive : KS, Chi2 et PSI restent a faire. Les totaux sont estimes par Prometheus et peuvent differer de quelques unites du nombre exact.
+Le tableau de bord montre l'etat de l'API et des modeles, les requetes par minute, le temps de reponse (95e centile), les refus et erreurs, les anomalies par type, le nombre moyen d'anomalies par radio et la confiance moyenne de YOLO. Ces deux derniers graphiques donnent un premier signal de changement, pas un test statistique de derive (section suivante). Les totaux sont estimes par Prometheus et peuvent differer de quelques unites du nombre exact.
 
 Les ports ne sont ouverts que sur la machine locale. Avant tout deploiement partage, ajouter une authentification a Grafana et ne pas exposer `/metrics`. Il n'y a pas encore d'alerte automatique.
 
 Le tableau de bord se modifie dans `infra/grafana/dashboards/dentvision-api.json`, puis `docker compose restart grafana`.
+
+## Derive des donnees
+`src/monitoring/drift.py` compare de nouvelles donnees a la partition Train et ecrit `drift.json` (decision) et `drift.html` (rapport) dans `reports/drift/`.
+
+| Commande `python -m src.monitoring.drift ...` | Donnees comparees |
+|---|---|
+| sans option | partition Dev, 18 variables |
+| `--images <dossier>` | nouvelles radiographies sans annotation, 7 variables d'image |
+| `--images <dossier> --simulate dark` (ou `blur`) | derive simulee pour la demonstration |
+
+**Methode.** KS sur les variables numeriques, avec une seule valeur par radiographie (moyenne de ses lignes), car les annotations d'une meme radiographie ne sont pas independantes. Chi2 sur le quadrant, le numero de dent et le diagnostic. PSI sur toutes les variables (deciles de Train). Une variable derive si p corrigee (Bonferroni) < 0,05 **et** PSI >= 0,2 ; l'alerte globale demande au moins 30 % des variables et 50 radiographies.
+
+**Resultats.**
+
+| Donnees | Variables en derive | Alerte globale |
+|---|---|---|
+| Dev (140 radiographies) | 0 sur 18 | non |
+| Dev assombri de 40 % (simulation) | 4 sur 7 | **oui** |
+| Dev flou (simulation) | 1 sur 7 (nettete) | non |
+
+Controle des fausses alertes : sur 200 comparaisons entre radiographies de Train tirees au hasard (100 groupes de 50, 100 groupes de 140), aucune alerte globale ; au moins une variable signalee dans 4 cas, tous avec 50 radiographies.
+
+**Limites.** Le flou seul ne declenche pas l'alerte globale : regarder aussi les variables signalees. Le Chi2 traite les annotations comme independantes, ce qui est approximatif. Les seuils et le choix des variables doivent etre valides par l'enseignant (docs/05). L'API n'enregistre aucune radiographie : le controle se fait sur un dossier fourni. Une derive ne prouve pas que le modele est moins bon.
+
+SciPy est utilise plutot qu'Evidently : les trois tests demandes tiennent en peu de code, sans 28 paquets supplementaires.
 
 ## Priorites suivantes
 - Choisir et figer la bibliotheque du detecteur ; copier les 677 images d'entrainement (`--copy-images`, environ 2,8 Go : liberer de l'espace disque) ; reserver une partie de l'entrainement, groupee par image, pour la selection de modele.
