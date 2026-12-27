@@ -185,12 +185,32 @@ Le serveur et le worker doivent rester ouverts pour que la programmation fonctio
 
 **Limites.** Une derive ne fournit pas de nouvelles annotations : reentrainer n'est utile qu'apres avoir ajoute des radiographies annotees par un expert a la table. Sinon la decision signale que les donnees sont identiques. Dev sert a chaque controle : a force de repetitions, ses scores deviennent optimistes. YOLO n'est pas reentraine ici, faute de GPU.
 
+## Deploiement Blue/Green
+Deux versions identiques de l'API tournent en permanence, `blue` et `green`. Un proxy nginx envoie les utilisateurs (http://localhost:8000) vers la version active. Seul le modele tabulaire change d'une version a l'autre ; les poids YOLO sont communs.
+
+| Commande `python -m src.deployment.blue_green ...` | Effet |
+|---|---|
+| `status` | montre les deux versions et celle qui est active |
+| `deploy` | installe `models/tabular/challenger.joblib` (ou `--model <fichier>`) dans la version inactive et la teste ; les utilisateurs ne voient rien |
+| `switch --approved-by "Prenom Nom"` | envoie les utilisateurs vers cette version |
+| `rollback` | revient a l'autre version, toujours en marche |
+
+**Controles avant bascule** : la version repond, elle sert exactement le fichier deploye (empreinte SHA-256), `/predict` donne des probabilites valides et `/detect` est dans le meme etat que l'autre version. Si le proxy n'atteint pas la nouvelle version, l'ancienne est remise. Chaque action est notee dans `models/deployment/history.jsonl`.
+
+**Essai du 27/12/2026** : 2 607 requetes envoyees en continu pendant un deploiement, deux bascules, un retour arriere et le deploiement volontaire d'un modele casse : aucune erreur pour l'utilisateur. Bascule et retour arriere en 1 a 2 s.
+
+**Adresses** : 8000 proxy, 8001 blue, 8002 green (tests directs). L'en-tete `X-DentVision-Color` indique la version qui a repondu. `/metrics` n'est pas accessible par le proxy.
+
+**Limites.** Tout tourne sur une seule machine : si elle s'arrete, les deux versions s'arretent. Le code et l'image Docker sont les memes pour les deux versions. L'approbateur est un nom saisi, pas une identite verifiee. Basculer n'est pas promouvoir : le modele reste `candidate`. Sous Linux, creer `models/deployment/proxy` avant le premier `docker compose up`, sinon Docker le cree en root.
+
+**Depuis l'ancienne version de compose.yaml** : `docker compose down --remove-orphans`, reconstruire l'image, puis `docker compose up -d`.
+
 ## Priorites suivantes
 - Choisir et figer la bibliotheque du detecteur ; copier les 677 images d'entrainement (`--copy-images`, environ 2,8 Go : liberer de l'espace disque) ; reserver une partie de l'entrainement, groupee par image, pour la selection de modele.
 - Pipeline DVC (audit -> inventaire -> conversion) et baseline YOLO suivie dans MLflow, entrainee uniquement sur l'entrainement.
 - Faire valider par un expert la table de correspondance des taxonomies avant toute evaluation sur le test.
 - Construire la table tabulaire a partir des annotations d'entrainement (3 529 lignes) et faire valider sa recevabilite par l'enseignant.
-- MLflow Registry (champion), CML, deployment blue/green.
+- MLflow Registry (champion), CML.
 
 ## Mission 3A (24/11/2026)
 | Étape | Commande | Sortie |
