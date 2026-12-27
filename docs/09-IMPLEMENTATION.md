@@ -103,12 +103,25 @@ Mesures sur Dev (140 radiographies) enregistrees dans MLflow, meilleur entrainem
 
 Les ecarts sont faibles : deux entrainements de yolo11s a 640 px donnent 0,453 et 0,471. L'alias `candidate` du registre designe le dernier entrainement inscrit, pas forcement le meilleur.
 
+## Monitoring de l'API
+`/metrics` publie des compteurs (src/monitoring/metrics.py), Prometheus les lit toutes les 10 s et Grafana les affiche. Aucune radiographie, aucun nom de fichier et aucune valeur de feature n'y figure.
+
+1. `docker build -t dentvision-api .` puis `docker compose up -d` (avec les modeles dans `models/`).
+2. Tableau de bord : http://localhost:3000, sans mot de passe et en lecture seule. Prometheus : http://localhost:9090.
+3. `docker compose down` arrete tout et garde l'historique (15 jours) ; `docker compose down -v` l'efface.
+
+Le tableau de bord montre l'etat de l'API et des modeles, les requetes par minute, le temps de reponse (95e centile), les refus et erreurs, les anomalies par type, le nombre moyen d'anomalies par radio et la confiance moyenne de YOLO. Ces deux derniers graphiques donnent un premier signal de changement, pas un test statistique de derive : KS, Chi2 et PSI restent a faire. Les totaux sont estimes par Prometheus et peuvent differer de quelques unites du nombre exact.
+
+Les ports ne sont ouverts que sur la machine locale. Avant tout deploiement partage, ajouter une authentification a Grafana et ne pas exposer `/metrics`. Il n'y a pas encore d'alerte automatique.
+
+Le tableau de bord se modifie dans `infra/grafana/dashboards/dentvision-api.json`, puis `docker compose restart grafana`.
+
 ## Priorites suivantes
 - Choisir et figer la bibliotheque du detecteur ; copier les 677 images d'entrainement (`--copy-images`, environ 2,8 Go : liberer de l'espace disque) ; reserver une partie de l'entrainement, groupee par image, pour la selection de modele.
 - Pipeline DVC (audit -> inventaire -> conversion) et baseline YOLO suivie dans MLflow, entrainee uniquement sur l'entrainement.
 - Faire valider par un expert la table de correspondance des taxonomies avant toute evaluation sur le test.
 - Construire la table tabulaire a partir des annotations d'entrainement (3 529 lignes) et faire valider sa recevabilite par l'enseignant.
-- DVC remote, MLflow Registry, Prefect 3.x, CML, deployment blue/green et Prometheus.
+- DVC remote, MLflow Registry, Prefect 3.x, CML, deployment blue/green.
 
 ## Mission 3A (24/11/2026)
 | Étape | Commande | Sortie |

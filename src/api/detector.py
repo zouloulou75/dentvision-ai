@@ -53,6 +53,7 @@ class Detector:
     def __init__(self, model: Any) -> None:
         self.model = model
         self._lock = threading.Lock()  # an Ultralytics model is not thread-safe
+        self.class_names = list(model.names.values())
 
     def detect(self, image: Image.Image, min_confidence: float) -> list[dict[str, Any]]:
         """Detections by decreasing confidence, boxes in pixels of ``image``."""
