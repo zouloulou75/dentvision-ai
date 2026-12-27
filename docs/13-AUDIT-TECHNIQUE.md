@@ -93,7 +93,7 @@ Vérifiées avec `git check-ignore` dans un dépôt de test :
 ### Profils de dépendances (`pyproject.toml`)
 | Profil | Contenu | Usage |
 |---|---|---|
-| core | numpy, pandas, pillow, pyyaml, scikit-learn | données, utilitaires |
+| core | numpy, pandas, pillow, pyyaml, scikit-learn, scipy | données, utilitaires |
 | `dev` | pytest, pytest-cov, httpx, black, flake8 | tests, lint |
 | `serving` | fastapi, uvicorn, pydantic, python-multipart, prometheus-client | API, Docker, CI |
 | `cv-cpu` | torch 2.14.1+cpu, torchvision 0.29.1+cpu, ultralytics 8.4.218 | smoke test CPU, Docker |

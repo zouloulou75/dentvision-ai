@@ -27,9 +27,9 @@ DentVision AI combine :
 
 | Statut | Composants |
 |---|---|
-| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; monitoring de l'API (Prometheus et Grafana), testé en local ; tests automatisés |
+| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; monitoring de l'API (Prometheus et Grafana), testé en local ; détection de dérive des données (KS, Chi², PSI) avec rapport HTML ; tests automatisés |
 | **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline DVC ; déploiement de l'API ; CI GitHub Actions |
-| **Planifié** | Prefect ; Evidently ; déploiement Blue/Green ; plateforme web 3D |
+| **Planifié** | Prefect ; réentraînement déclenché par la dérive ; déploiement Blue/Green ; plateforme web 3D |
 
 **Aucun modèle n'est validé cliniquement.** Le point `/predict` de l'API sert le modèle tabulaire avec le statut `candidate` ; il renvoie volontairement HTTP 503 tant qu'aucun modèle n'a été entraîné sur la machine (`models/` n'est pas dans Git). De même, `/detect` sert un détecteur YOLO candidat et renvoie HTTP 503 sans poids ; installation dans [docs/09](docs/09-IMPLEMENTATION.md).
 
@@ -46,7 +46,7 @@ flowchart LR
     A --> W[Plateforme web<br/>radiographie + 3D]
     G[GitHub Actions<br/>CI/CD] --> K[Docker] --> A
     A --> P[Prometheus + Grafana]
-    A --> E[Evidently<br/>dérive]
+    A --> E[KS, Chi², PSI<br/>dérive]
     E -. réentraînement contrôlé<br/>validation humaine .-> O[Prefect<br/>orchestration]
     O -.-> Y
     O -.-> S
@@ -158,6 +158,10 @@ docker build -t dentvision-api . && docker run -p 8000:8000 -v "$PWD/models:/app
 
 # API + monitoring (après docker build) : tableau de bord sur http://localhost:3000
 docker compose up -d
+
+# Dérive des données : reports/drift/drift.html
+python -m src.monitoring.drift                       # partition Dev
+python -m src.monitoring.drift --images <dossier>    # nouvelles radiographies
 ```
 
 Configurations : `configs/dataset.yaml`, `configs/yolo_baseline.yaml` (augmentations réalistes uniquement : aucun retournement, mosaic ni mixup) et `configs/yolo_experiments.yaml`. Les étapes DVC sont décrites dans `dvc.yaml`.
