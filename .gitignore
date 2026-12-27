@@ -9,7 +9,10 @@ src/data/raw/
 *.zip
 
 # --- Models, experiment tracking, training runs, logs ---
-/models/
+# the models are shared with DVC: only their small .dvc files are in Git
+# (the folders themselves must not match, or DVC skips them)
+/models/*/?*
+!/models/*/*.dvc
 mlruns/
 mlartifacts/
 mlflow.db
