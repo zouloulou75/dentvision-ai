@@ -11,6 +11,7 @@ and also answers 503 without weights.
 ``/metrics`` exposes counters for Prometheus (src/monitoring/metrics.py).
 """
 
+import hashlib
 import math
 import os
 from collections.abc import AsyncIterator
@@ -60,7 +61,11 @@ EXAMPLE = {
 def load_model() -> dict[str, Any] | None:
     """Load the saved model, or None when there is no file."""
     path = Path(os.environ.get("DENTVISION_TABULAR_MODEL") or DEFAULT_MODEL)
-    return joblib.load(path) if path.is_file() else None
+    if not path.is_file():
+        return None
+    # The id lets a release check that this exact file is the one being served
+    model_id = hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+    return {**joblib.load(path), "model_id": model_id}
 
 
 @asynccontextmanager
@@ -137,6 +142,8 @@ def health() -> dict[str, str]:
     return {
         "status": "ok",
         "model_status": model["status"] if model else "not_trained",
+        "model_name": model.get("classifier", "unnamed") if model else "none",
+        "model_id": model["model_id"] if model else "none",
         "detector_status": "candidate" if app.state.detector else "not_available",
     }
 
