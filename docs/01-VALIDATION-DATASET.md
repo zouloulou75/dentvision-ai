@@ -82,4 +82,4 @@ Unité d'observation possible : **une annotation** (une zone annotée sur une de
 - **Biais de sélection** : une ligne n'existe que si un expert a annoté une anomalie. La table permet au mieux de distinguer des classes déjà annotées, pas de détecter une anomalie.
 - **Dérive (KS / PSI / Chi²)** : candidats honnêtes, non cliniques — dimensions et intensité des images (luminosité, contraste calculés sur les pixels), distribution des quadrants, des dents et des étiquettes.
 
-`src/models/tabular_baseline.py` reste un squelette testé sur des données synthétiques ; il ne produit aucun résultat sur DENTEX tant qu'un jeu d'entraînement réel n'existe pas.
+`src/models/tabular_baseline.py --dentex` entraîne une régression logistique sur la table réelle ; les résultats sur Dev sont dans `docs/09-IMPLEMENTATION.md`. La recevabilité du volet reste à valider par l'enseignant.

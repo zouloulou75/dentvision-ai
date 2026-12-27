@@ -6,11 +6,12 @@ dental observations and must never be used as project data.
 
 import json
 
+import joblib
 import numpy as np
 import pandas as pd
 import pytest
 
-from src.models.tabular_baseline import main, split_rows, train
+from src.models.tabular_baseline import DENTEX_OPTIONS, main, split_rows, train
 
 
 @pytest.fixture()
@@ -80,3 +81,54 @@ def test_cli(synthetic_csv, tmp_path, capsys):
     args = ["--csv", str(synthetic_csv), "--target", "label", "--group", "group_id"]
     assert main(args + ["--output", str(output)]) == 0
     assert output.exists() and "accuracy" in capsys.readouterr().out
+
+
+@pytest.fixture()
+def dentex_like_csv(tmp_path):
+    """Fake rows with the DENTEX columns: 40 radiographs, 5 teeth each."""
+    rng = np.random.default_rng(0)
+    n = 200
+    numeric = set(DENTEX_OPTIONS["features"]) - set(DENTEX_OPTIONS["categorical"])
+    df = pd.DataFrame({name: rng.normal(size=n) for name in sorted(numeric)})
+    df["annotation_id"] = range(n)
+    df["file_name"] = np.repeat([f"img_{i}.png" for i in range(40)], 5)
+    df["partition"] = np.where(np.arange(n) < 150, "train", "dev")
+    df["quadrant"] = 1
+    df["tooth_number"] = np.tile([1, 2, 3, 4, 5], 40)
+    df["fdi_tooth"] = 10 + df["tooth_number"]
+    df["diagnosis"] = np.tile(["Caries", "Impacted", "Deep Caries", "Caries"], 50)
+    df.loc[1, "fdi_tooth"] = df.loc[0, "fdi_tooth"]  # one tooth, two diagnoses
+    path = tmp_path / "dentex_like.csv"
+    df.to_csv(path, index=False)
+    return path
+
+
+def test_dentex_rules(dentex_like_csv, tmp_path, capsys):
+    model_path = tmp_path / "model.joblib"
+    args = ["--dentex", "--csv", str(dentex_like_csv)]
+    args += ["--output", str(tmp_path / "r.json"), "--model-output", str(model_path)]
+    assert main(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    # both rows of the ambiguous tooth go; the project's partition is kept
+    assert report["rows"] == {"read": 200, "excluded": 2, "train": 148, "test": 50}
+    assert report["majority_reference"]["class"] == "Caries"
+    bundle = joblib.load(model_path)
+    for column in ("annotation_id", "partition", "file_name", "fdi_tooth"):
+        assert column not in bundle["features"]
+    assert bundle["categories"]["tooth_number"] == ["1", "2", "3", "4", "5"]
+    assert bundle["status"] == "candidate"
+    classifier = bundle["pipeline"].named_steps["classifier"]
+    assert classifier.class_weight == "balanced"
+
+
+def test_partition_sharing_a_radiograph_is_rejected(dentex_like_csv, tmp_path):
+    df = pd.read_csv(dentex_like_csv)
+    df.loc[len(df) - 1, ["file_name", "fdi_tooth"]] = ["img_5.png", 18]
+    df.to_csv(dentex_like_csv, index=False)
+    with pytest.raises(ValueError, match="both train and dev"):
+        train(dentex_like_csv, "diagnosis", tmp_path / "r.json", **DENTEX_OPTIONS)
+
+
+def test_cli_requires_csv_and_target_without_dentex():
+    with pytest.raises(SystemExit):
+        main([])
