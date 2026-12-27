@@ -27,8 +27,8 @@ DentVision AI combine :
 
 | Statut | Composants |
 |---|---|
-| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; tests automatisés |
-| **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline DVC ; API FastAPI ; Docker ; CI GitHub Actions |
+| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; tests automatisés |
+| **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline DVC ; déploiement de l'API ; CI GitHub Actions |
 | **Planifié** | Prefect ; Evidently ; Prometheus et Grafana ; déploiement Blue/Green ; plateforme web 3D |
 
 **Aucun modèle n'est validé cliniquement.** Le point `/predict` de l'API sert le modèle tabulaire avec le statut `candidate` ; il renvoie volontairement HTTP 503 tant qu'aucun modèle n'a été entraîné sur la machine (`models/` n'est pas dans Git). De même, `/detect` sert un détecteur YOLO candidat et renvoie HTTP 503 sans poids ; installation dans [docs/09](docs/09-IMPLEMENTATION.md).
