@@ -31,7 +31,7 @@ DentVision AI combine :
 | **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline DVC ; déploiement de l'API ; CI GitHub Actions |
 | **Planifié** | plateforme web 3D |
 
-**Aucun modèle n'est validé cliniquement.** Le point `/predict` de l'API sert le modèle tabulaire avec le statut `candidate` ; il renvoie volontairement HTTP 503 tant qu'aucun modèle n'a été entraîné sur la machine (`models/` n'est pas dans Git). De même, `/detect` sert un détecteur YOLO candidat et renvoie HTTP 503 sans poids ; installation dans [docs/09](docs/09-IMPLEMENTATION.md).
+**Aucun modèle n'est validé cliniquement** : les modèles servis sont des candidats, pour la recherche uniquement. Ils ne sont pas dans Git : l'équipe les récupère avec `dvc pull` ([commandes](#obtenir-les-données)). Sans eux, `/predict` et `/detect` renvoient volontairement HTTP 503 plutôt qu'un faux résultat.
 
 ## Architecture cible
 
@@ -87,6 +87,7 @@ dvc remote modify origin --local password <jeton DagsHub>
 dvc pull materialize          # dataset YOLO complet : 537 Train / 140 Dev (~2,8 Go)
 dvc pull materialize_smoke    # sous-ensemble du test technique (~94 Mo)
 dvc pull tabular_features     # table du volet tabulaire (~1 Mo, aucune image)
+dvc pull models/tabular/model.joblib models/yolo/best.pt    # les deux modèles servis par l'API (~19 Mo)
 ```
 
 **Option 2 — depuis la source officielle**, pour tout régénérer soi-même :
