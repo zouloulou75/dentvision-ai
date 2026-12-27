@@ -82,6 +82,24 @@ L'ecart est faible au regard de l'ecart-type. Le Random Forest retenu donne moin
 
 Sans `--group`, le split est stratifie par ligne et n'est valable que pour des lignes independantes. Les caracteristiques reellement disponibles et leurs limites sont listees dans `docs/01-VALIDATION-DATASET.md`. Les tests utilisent uniquement des donnees synthetiques.
 
+## Champion tabulaire dans MLflow
+`src/models/champion.py` verifie le modele servi sur Dev avec les conditions de `configs/tabular_champion.yaml`, puis l'inscrit dans le registre MLflow avec l'alias `champion`.
+
+| Condition | Regression logistique | Random Forest (leaf5) |
+|---|---|---|
+| macro-F1 >= 0,50 | 0,556 | 0,586 |
+| rappel des lesions periapicales >= 0,70 | 0,80 | 0,40 |
+| **Decision** | **peut etre champion** | **refuse** |
+
+```bash
+python -m src.models.champion check                               # n'ecrit rien
+python -m src.models.champion promote --approved-by "Prenom Nom"  # decision humaine
+```
+
+Sans la variable `MLFLOW_TRACKING_URI`, l'inscription se fait dans `mlflow.db`, sur la machine locale. Le tag `model_id` de la version est l'identifiant affiche par `/health` : il permet de verifier que l'API sert bien le champion.
+
+**Limites.** Les conditions ont ete proposees apres avoir vu les resultats sur Dev : elles doivent etre approuvees par l'enseignant (D020) et presentees ainsi dans le rapport. Le rappel de 0,80 repose sur 25 lesions seulement. Champion signifie « retenu par l'equipe pour ce projet », pas « valide cliniquement » : l'API garde donc le statut `candidate`. YOLO n'a pas de champion, ses objectifs ne sont pas atteints.
+
 ## Partage des modeles avec DVC
 Les deux modeles servis sont versionnes par DVC : Git garde `models/tabular/model.joblib.dvc` et `models/yolo/best.pt.dvc`, DagsHub garde les fichiers.
 
@@ -222,7 +240,7 @@ Deux versions identiques de l'API tournent en permanence, `blue` et `green`. Un 
 - Pipeline DVC (audit -> inventaire -> conversion) et baseline YOLO suivie dans MLflow, entrainee uniquement sur l'entrainement.
 - Faire valider par un expert la table de correspondance des taxonomies avant toute evaluation sur le test.
 - Construire la table tabulaire a partir des annotations d'entrainement (3 529 lignes) et faire valider sa recevabilite par l'enseignant.
-- MLflow Registry (champion), CML.
+- CML.
 
 ## Mission 3A (24/11/2026)
 | Étape | Commande | Sortie |
