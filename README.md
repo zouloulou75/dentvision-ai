@@ -154,7 +154,7 @@ python -m src.models.compare_tabular --mlflow             # compare et garde le 
 python -m src.models.tabular_baseline --dentex --mlflow   # régression logistique seule (remplace ce modèle)
 
 # API
-uvicorn src.api.main:app --reload               # /health, /predict, /detect
+uvicorn src.api.main:app --reload               # /health, /predict, /predict/batch, /detect
 docker build -t dentvision-api . && docker run -p 8000:8000 -v "$PWD/models:/app/models:ro" dentvision-api
 
 # API + monitoring (après docker build) : tableau de bord sur http://localhost:3000

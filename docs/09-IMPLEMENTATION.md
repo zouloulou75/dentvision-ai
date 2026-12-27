@@ -91,6 +91,9 @@ Les deux modeles servis sont versionnes par DVC : Git garde `models/tabular/mode
 
 Un reentrainement local ecrase `models/tabular/model.joblib` : `dvc status` le signale, et `dvc checkout --force models/tabular/model.joblib.dvc` remet la version partagee. Charger un fichier `.joblib` ou `.pt` peut executer du code : n'utiliser que ceux de l'equipe.
 
+## Predictions par lot (`/predict/batch`)
+Envoie de 1 a 1 000 dents en une requete : `{"items": [{"features": {...}}, {"features": {...}}]}`, avec les memes variables que `/predict`. Les reponses sont dans le meme ordre. Si une dent est invalide, tout le lot est refuse (HTTP 422) avec le numero (a partir de 0) et les erreurs de chaque dent concernee : aucune reponse partielle ne passe inapercue.
+
 ## API de detection (`/detect`)
 Recoit une radiographie (PNG ou JPEG 8 bits, 20 Mo au plus), renvoie les anomalies avec leur boite en pixels. L'image est decodee en memoire et jamais enregistree. `min_confidence` (0,25 par defaut) regle le compromis entre oublis et fausses alertes.
 

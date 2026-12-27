@@ -13,7 +13,7 @@ from typing import Any
 from fastapi import Request, Response
 from prometheus_client import Counter, Gauge, Histogram
 
-ENDPOINTS = ("/predict", "/detect")
+ENDPOINTS = ("/predict", "/predict/batch", "/detect")
 # Created at zero, otherwise Prometheus misses the first occurrence of each
 STATUSES = ("200", "413", "422", "500", "503")
 
@@ -30,7 +30,9 @@ MODEL_LOADED = Gauge(
     "dentvision_model_loaded", "1 when the model is loaded, else 0", ["model"]
 )
 PREDICTIONS = Counter(
-    "dentvision_predictions", "Classes answered by /predict", ["diagnosis"]
+    "dentvision_predictions",
+    "Classes answered by /predict and /predict/batch",
+    ["diagnosis"],
 )
 DETECTIONS = Counter(
     "dentvision_detections", "Anomalies found by /detect", ["diagnosis"]

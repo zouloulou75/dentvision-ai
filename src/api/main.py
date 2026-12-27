@@ -2,7 +2,8 @@
 
 ``/predict`` serves the tabular model saved by ``src.models.tabular_baseline``
 (second opinion on an anomaly already located on a tooth). Without a model file
-it answers 503. ``DENTVISION_TABULAR_MODEL`` overrides the path, which must be
+it answers 503. ``/predict/batch`` does the same for up to ``MAX_BATCH`` teeth.
+``DENTVISION_TABULAR_MODEL`` overrides the path, which must be
 trusted: loading a joblib file can execute code. Restart to load a new model.
 
 ``/detect`` runs the YOLO detector on an uploaded radiograph (src/api/detector.py)
@@ -29,6 +30,7 @@ from src.api.detector import MAX_BYTES, load_detector, read_radiograph
 from src.monitoring import metrics
 
 DEFAULT_MODEL = "models/tabular/model.joblib"
+MAX_BATCH = 1000
 DISCLAIMER = (
     "Research output, not a medical device: candidate model without clinical "
     "validation. It cannot answer that a tooth is healthy."
@@ -97,6 +99,16 @@ class Prediction(BaseModel):
     disclaimer: str = DISCLAIMER
 
 
+class BatchRequest(BaseModel):
+    items: list[TabularRequest] = Field(min_length=1, max_length=MAX_BATCH)
+
+
+class BatchPrediction(BaseModel):
+    """Predictions in the order of the request."""
+
+    predictions: list[Prediction]
+
+
 class Box(BaseModel):
     """Top-left corner and size, in pixels of the uploaded image."""
 
@@ -153,33 +165,66 @@ def prometheus_metrics() -> Response:
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
-@app.post("/predict")
-def predict(payload: TabularRequest) -> Prediction:
-    model = app.state.model
-    if model is None:
+def predict_rows(
+    model: dict[str, Any], rows: list[dict[str, float | int | str]]
+) -> list[Prediction]:
+    """Predict rows already checked by ``feature_errors``, in the same order."""
+    table = [
+        {
+            name: str(value) if name in model["categories"] else float(value)
+            for name, value in row.items()
+        }
+        for row in rows
+    ]
+    pipeline = model["pipeline"]
+    predictions = []
+    for scores in pipeline.predict_proba(pd.DataFrame(table)[model["features"]]):
+        probabilities = {
+            str(label): float(score) for label, score in zip(pipeline.classes_, scores)
+        }
+        prediction = max(probabilities, key=probabilities.__getitem__)
+        metrics.PREDICTIONS.labels(prediction).inc()
+        predictions.append(
+            Prediction(
+                prediction=prediction,
+                probabilities=probabilities,
+                status=model["status"],
+            )
+        )
+    return predictions
+
+
+def loaded_model() -> dict[str, Any]:
+    if app.state.model is None:
         # Explicitly fail rather than inventing a clinical prediction.
         raise HTTPException(
             status_code=503, detail="No model is available. Train a model first."
         )
+    return app.state.model
+
+
+@app.post("/predict")
+def predict(payload: TabularRequest) -> Prediction:
+    model = loaded_model()
     errors = feature_errors(model, payload.features)
     if errors:
         raise HTTPException(status_code=422, detail=errors)
-    row = {
-        name: str(value) if name in model["categories"] else float(value)
-        for name, value in payload.features.items()
-    }
-    pipeline = model["pipeline"]
-    scores = pipeline.predict_proba(pd.DataFrame([row])[model["features"]])[0]
-    probabilities = {
-        str(label): float(score) for label, score in zip(pipeline.classes_, scores)
-    }
-    prediction = max(probabilities, key=probabilities.__getitem__)
-    metrics.PREDICTIONS.labels(prediction).inc()
-    return Prediction(
-        prediction=prediction,
-        probabilities=probabilities,
-        status=model["status"],
-    )
+    return predict_rows(model, [payload.features])[0]
+
+
+@app.post("/predict/batch")
+def predict_batch(payload: BatchRequest) -> BatchPrediction:
+    """Several teeth at once; one invalid item refuses the whole batch."""
+    model = loaded_model()
+    errors = [
+        {"item": index, "errors": found}
+        for index, item in enumerate(payload.items)
+        if (found := feature_errors(model, item.features))
+    ]
+    if errors:
+        raise HTTPException(status_code=422, detail=errors)
+    rows = [item.features for item in payload.items]
+    return BatchPrediction(predictions=predict_rows(model, rows))
 
 
 @app.post("/detect")
