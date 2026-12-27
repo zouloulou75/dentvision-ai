@@ -4,6 +4,9 @@
 (second opinion on an anomaly already located on a tooth). Without a model file
 it answers 503. ``DENTVISION_TABULAR_MODEL`` overrides the path, which must be
 trusted: loading a joblib file can execute code. Restart to load a new model.
+
+``/detect`` runs the YOLO detector on an uploaded radiograph (src/api/detector.py)
+and also answers 503 without weights.
 """
 
 import math
@@ -11,17 +14,23 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
+
+from src.api.detector import MAX_BYTES, load_detector, read_radiograph
 
 DEFAULT_MODEL = "models/tabular/model.joblib"
 DISCLAIMER = (
     "Research output, not a medical device: candidate model without clinical "
     "validation. It cannot answer that a tooth is healthy."
+)
+DETECT_DISCLAIMER = (
+    "Research output, not a medical device: candidate model without clinical "
+    "validation. An empty result does not mean that the teeth are healthy."
 )
 EXAMPLE = {
     "image_width": 2744,
@@ -53,11 +62,13 @@ def load_model() -> dict[str, Any] | None:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.model = load_model()
+    app.state.detector = load_detector()
     yield
 
 
 app = FastAPI(title="DentVision AI", version="0.1.0", lifespan=lifespan)
 app.state.model = None
+app.state.detector = None
 
 
 class TabularRequest(BaseModel):
@@ -69,6 +80,29 @@ class Prediction(BaseModel):
     probabilities: dict[str, float]
     status: str
     disclaimer: str = DISCLAIMER
+
+
+class Box(BaseModel):
+    """Top-left corner and size, in pixels of the uploaded image."""
+
+    x: float
+    y: float
+    width: float
+    height: float
+
+
+class Detection(BaseModel):
+    diagnosis: str
+    confidence: float
+    box: Box
+
+
+class DetectionResponse(BaseModel):
+    image_width: int
+    image_height: int
+    detections: list[Detection]
+    status: str = "candidate"
+    disclaimer: str = DETECT_DISCLAIMER
 
 
 def feature_errors(
@@ -93,6 +127,7 @@ def health() -> dict[str, str]:
     return {
         "status": "ok",
         "model_status": model["status"] if model else "not_trained",
+        "detector_status": "candidate" if app.state.detector else "not_available",
     }
 
 
@@ -120,4 +155,29 @@ def predict(payload: TabularRequest) -> Prediction:
         prediction=max(probabilities, key=probabilities.__getitem__),
         probabilities=probabilities,
         status=model["status"],
+    )
+
+
+@app.post("/detect")
+def detect(
+    file: Annotated[UploadFile, File(description="Panoramic radiograph, PNG or JPEG")],
+    min_confidence: Annotated[float, Query(ge=0.01, le=1)] = 0.25,
+) -> DetectionResponse:
+    detector = app.state.detector
+    if detector is None:
+        raise HTTPException(
+            status_code=503,
+            detail="No detector is available: weights or Ultralytics are missing.",
+        )
+    data = file.file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail=f"File over {MAX_BYTES} bytes")
+    try:
+        image = read_radiograph(data)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    return DetectionResponse(
+        image_width=image.width,
+        image_height=image.height,
+        detections=detector.detect(image, min_confidence),
     )
