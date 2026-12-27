@@ -11,6 +11,6 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -e '.[dev,serving]'
-      - run: black --check src tests
-      - run: flake8 src tests --max-line-length=88 --extend-ignore=E203,W503
+      - run: black --check src tests flows
+      - run: flake8 src tests flows --max-line-length=88 --extend-ignore=E203,W503
       - run: pytest --cov=src --cov-report=term-missing --cov-fail-under=75
