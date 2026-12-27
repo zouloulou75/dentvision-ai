@@ -4,4 +4,7 @@ global:
 scrape_configs:
   - job_name: dentvision-api
     static_configs:
-      - targets: ["api:8000"]
+      - targets: ["blue:8000"]
+        labels: {version: blue}
+      - targets: ["green:8000"]
+        labels: {version: green}

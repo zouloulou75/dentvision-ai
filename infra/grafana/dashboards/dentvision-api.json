@@ -18,7 +18,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "API",
+      "title": "Versions de l'API",
       "description": "",
       "datasource": {
         "type": "prometheus",
@@ -38,7 +38,7 @@
             "uid": "prometheus"
           },
           "expr": "up{job=\"dentvision-api\"}",
-          "legendFormat": "",
+          "legendFormat": "{{version}}",
           "instant": true,
           "range": false
         }
@@ -113,8 +113,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "dentvision_model_loaded{model=\"tabular\"}",
-          "legendFormat": "",
+          "expr": "min(dentvision_model_loaded{model=\"tabular\"})",
+          "legendFormat": "{{version}}",
           "instant": true,
           "range": false
         }
@@ -189,8 +189,8 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "dentvision_model_loaded{model=\"yolo\"}",
-          "legendFormat": "",
+          "expr": "min(dentvision_model_loaded{model=\"yolo\"})",
+          "legendFormat": "{{version}}",
           "instant": true,
           "range": false
         }
@@ -266,7 +266,7 @@
             "uid": "prometheus"
           },
           "expr": "round(sum(increase(dentvision_requests_total[$__range])))",
-          "legendFormat": "",
+          "legendFormat": "{{version}}",
           "instant": true,
           "range": false
         }
@@ -316,7 +316,7 @@
             "uid": "prometheus"
           },
           "expr": "round(sum(increase(dentvision_requests_total{endpoint=\"/detect\",status=\"200\"}[$__range])))",
-          "legendFormat": "",
+          "legendFormat": "{{version}}",
           "instant": true,
           "range": false
         }
@@ -366,7 +366,7 @@
             "uid": "prometheus"
           },
           "expr": "round(sum(increase(dentvision_requests_total{status=~\"5..\"}[$__range])))",
-          "legendFormat": "",
+          "legendFormat": "{{version}}",
           "instant": true,
           "range": false
         }
@@ -822,7 +822,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "rate(dentvision_detection_confidence_sum[$__rate_interval]) / rate(dentvision_detection_confidence_count[$__rate_interval]) >= 0",
+          "expr": "sum(rate(dentvision_detection_confidence_sum[$__rate_interval])) / sum(rate(dentvision_detection_confidence_count[$__rate_interval])) >= 0",
           "legendFormat": "Confiance moyenne"
         }
       ],
@@ -850,6 +850,89 @@
           "displayMode": "list",
           "placement": "bottom",
           "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Requêtes par minute et par version (Blue/Green)",
+      "description": "Après une bascule, le trafic passe d'une version à l'autre.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (version) (rate(dentvision_requests_total[$__rate_interval])) * 60",
+          "legendFormat": "{{version}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "blue"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "green"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#0aac23"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
         "tooltip": {
           "mode": "multi",
