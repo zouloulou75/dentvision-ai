@@ -98,6 +98,15 @@ def test_bad_files_are_refused(client, data, message):
     assert FakeYOLO.calls == []
 
 
+def test_bad_files_do_not_reach_the_ultralytics_image_opener(client, monkeypatch):
+    def patched_open(*args, **kwargs):
+        raise ModuleNotFoundError("No module named 'pi_heif'")
+
+    monkeypatch.setattr(Image, "open", patched_open)
+    assert post(client, b"not an image").status_code == 422
+    assert post(client, encoded()).status_code == 200
+
+
 def test_oversized_uploads_are_refused(client, monkeypatch):
     monkeypatch.setattr(detector, "MAX_PIXELS", 100)
     assert "larger than" in post(client, encoded()).json()["detail"]
