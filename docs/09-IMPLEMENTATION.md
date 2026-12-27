@@ -89,7 +89,7 @@ Recoit une radiographie (PNG ou JPEG 8 bits, 20 Mo au plus), renvoie les anomali
 2. Telecharger `weights/best.pt` du run MLflow choisi et le placer dans `models/yolo/best.pt` (ou definir `DENTVISION_YOLO_WEIGHTS`).
 3. Relancer l'API : `/health` doit indiquer `"detector_status": "candidate"`.
 
-L'image Docker n'installe pas Ultralytics : `/detect` y renvoie HTTP 503.
+L'image Docker installe Ultralytics et PyTorch en version CPU. Les modeles n'y sont pas inclus : il faut monter le dossier `models/` (commande dans le README), sinon `/predict` et `/detect` renvoient HTTP 503. L'image occupe environ 3 Go : prevoir au moins 8 Go libres sur le disque de Docker pour la construction.
 
 Mesures sur Dev (140 radiographies) enregistrees dans MLflow, meilleur entrainement de chaque configuration ; aucun objectif du projet (mAP50 0,80) n'est atteint :
 

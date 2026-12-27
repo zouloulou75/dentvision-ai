@@ -26,11 +26,15 @@ MAX_PIXELS = 40_000_000
 
 logger = logging.getLogger(__name__)
 
+# Kept before Ultralytics is imported: it replaces Image.open with a version that
+# tries to pip install pi-heif whenever a file is unreadable.
+_open_image = Image.open
+
 
 def read_radiograph(data: bytes) -> Image.Image:
     """Decode an uploaded PNG or JPEG to RGB; ValueError explains any refusal."""
     try:
-        with Image.open(io.BytesIO(data), formats=FORMATS) as image:
+        with _open_image(io.BytesIO(data), formats=FORMATS) as image:
             # checked from the header, before any pixel is decoded
             if image.width * image.height > MAX_PIXELS:
                 raise ValueError(f"image larger than {MAX_PIXELS} pixels")
