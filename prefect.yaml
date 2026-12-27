@@ -1,0 +1,21 @@
+# Scheduled deployment of the retraining flow on this computer:
+#   prefect server start
+#   prefect work-pool create dentvision-local --type process
+#   prefect deploy --all
+#   prefect worker start --pool dentvision-local
+name: dentvision-ai
+prefect-version: 3.9.4
+
+pull:
+  - prefect.deployments.steps.set_working_directory:
+      directory: "{{ $DENTVISION_HOME }}"
+
+deployments:
+  - name: weekly
+    entrypoint: flows/retraining.py:retraining_flow
+    description: Checks the radiographs of data/incoming, retrains if they drift.
+    work_pool:
+      name: dentvision-local
+    schedules:
+      - cron: "0 8 * * 1"  # every Monday at 08:00
+        timezone: Europe/Paris
