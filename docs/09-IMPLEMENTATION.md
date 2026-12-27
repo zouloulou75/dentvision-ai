@@ -141,12 +141,56 @@ Controle des fausses alertes : sur 200 comparaisons entre radiographies de Train
 
 SciPy est utilise plutot qu'Evidently : les trois tests demandes tiennent en peu de code, sans 28 paquets supplementaires.
 
+## Reentrainement avec Prefect
+`flows/retraining.py` enchaine : compter les radiographies de `data/incoming` -> controler la derive -> reentrainer le modele tabulaire (selection par validation croisee sur Train) -> comparer au modele actuel sur les memes lignes de Dev. La decision est ecrite dans `reports/retraining/decision.json`.
+
+| Resultat | Signification |
+|---|---|
+| `not_enough_data` | moins de 50 radiographies, rien n'est fait |
+| `no_drift` | pas de derive globale, rien n'est entraine |
+| `challenger_rejected` | nouveau modele refuse, avec les raisons |
+| `challenger_ready` | nouveau modele accepte, enregistre dans `models/tabular/challenger.joblib` |
+
+**Controle qualite** (`src/models/retrain.py`) : gain de macro-F1 d'au moins 0,01 et aucune baisse de rappel de plus de 0,05 sur un diagnostic. Le flow ne remplace jamais le modele servi : la mise en service reste une decision humaine.
+
+**Installation** dans un environnement separe, car Prefect impose une version plus ancienne de FastAPI (PowerShell) :
+```powershell
+python -m venv .venv-prefect
+.venv-prefect\Scripts\python -m pip install -e ".[orchestration]" "mlflow==3.18.0" pytest
+.venv-prefect\Scripts\python -m pytest tests/test_flow.py
+.venv-prefect\Scripts\python -m flows.retraining --images data/processed/yolo_dataset/images/dev --simulate dark
+```
+
+**Programmation** chaque lundi a 8 h (`prefect.yaml`). Dans un premier terminal :
+```powershell
+.venv-prefect\Scripts\prefect server start
+```
+Dans un second, puis tableau de bord sur http://127.0.0.1:4200 :
+```powershell
+$env:PREFECT_API_URL = "http://127.0.0.1:4200/api"
+$env:DENTVISION_HOME = (Get-Location).Path
+$env:PYTHONUTF8 = "1"
+.venv-prefect\Scripts\prefect work-pool create dentvision-local --type process
+.venv-prefect\Scripts\prefect --no-prompt deploy --all
+.venv-prefect\Scripts\prefect worker start --pool dentvision-local
+```
+Le serveur et le worker doivent rester ouverts pour que la programmation fonctionne.
+
+**Essais du 27/12/2026** (derive simulee `dark` sur Dev) :
+
+| Modele actuel | Macro-F1 actuel -> nouveau | Decision |
+|---|---|---|
+| Regression logistique, memes donnees | 0,556 -> 0,586 | refuse : rappel des lesions periapicales 0,80 -> 0,40, des caries profondes 0,51 -> 0,33 |
+| Random Forest entraine sur 1 radiographie de Train sur 5 | 0,552 -> 0,586 | accepte |
+
+**Limites.** Une derive ne fournit pas de nouvelles annotations : reentrainer n'est utile qu'apres avoir ajoute des radiographies annotees par un expert a la table. Sinon la decision signale que les donnees sont identiques. Dev sert a chaque controle : a force de repetitions, ses scores deviennent optimistes. YOLO n'est pas reentraine ici, faute de GPU.
+
 ## Priorites suivantes
 - Choisir et figer la bibliotheque du detecteur ; copier les 677 images d'entrainement (`--copy-images`, environ 2,8 Go : liberer de l'espace disque) ; reserver une partie de l'entrainement, groupee par image, pour la selection de modele.
 - Pipeline DVC (audit -> inventaire -> conversion) et baseline YOLO suivie dans MLflow, entrainee uniquement sur l'entrainement.
 - Faire valider par un expert la table de correspondance des taxonomies avant toute evaluation sur le test.
 - Construire la table tabulaire a partir des annotations d'entrainement (3 529 lignes) et faire valider sa recevabilite par l'enseignant.
-- DVC remote, MLflow Registry, Prefect 3.x, CML, deployment blue/green.
+- MLflow Registry (champion), CML, deployment blue/green.
 
 ## Mission 3A (24/11/2026)
 | Étape | Commande | Sortie |
