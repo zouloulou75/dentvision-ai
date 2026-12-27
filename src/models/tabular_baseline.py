@@ -1,4 +1,4 @@
-"""Logistic-regression baseline for a genuinely labelled tabular dataset.
+"""Tabular classifiers (logistic regression by default) for genuinely labelled data.
 
 Use it only with real observations and a real target, never with generated
 rows. Rows that share a radiograph (or a patient) are not independent: pass
@@ -14,6 +14,7 @@ rows. Rows that share a radiograph (or a patient) are not independent: pass
 
 Classes are weighted, and macro metrics are reported next to a majority-class
 reference. The saved model is a candidate, not a clinically validated one.
+``src.models.compare_tabular`` chooses between the classifiers.
 
 Example::
 
@@ -25,13 +26,16 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import joblib
 import pandas as pd
 import sklearn
+from sklearn.base import ClassifierMixin
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
@@ -74,6 +78,33 @@ DENTEX_OPTIONS: dict[str, Any] = {
 }
 
 
+def make_classifier(name: str = "logistic-regression") -> ClassifierMixin:
+    """Return an unfitted classifier; ``random-forest-leaf<n>`` sets the leaf size."""
+    if name == "logistic-regression":
+        return LogisticRegression(max_iter=1000, class_weight="balanced")
+    kind, _, leaf = name.partition("-leaf")
+    if kind == "random-forest" and leaf.isdigit() and int(leaf) > 0:
+        return RandomForestClassifier(
+            n_estimators=300,
+            min_samples_leaf=int(leaf),
+            class_weight="balanced",
+            random_state=SEED,
+        )
+    raise ValueError(f"Unknown classifier '{name}'")
+
+
+@dataclass
+class Dataset:
+    """Validated inputs with their train / test indexes."""
+
+    X: pd.DataFrame
+    y: pd.Series
+    groups: pd.Series | None
+    train_idx: pd.Index
+    test_idx: pd.Index
+    rows_read: int
+
+
 def split_rows(
     X: pd.DataFrame, y: pd.Series, groups: pd.Series | None = None
 ) -> tuple[pd.Index, pd.Index]:
@@ -105,7 +136,9 @@ def partition_rows(
     return train_idx, dev_idx
 
 
-def build_pipeline(X: pd.DataFrame) -> Pipeline:
+def build_pipeline(
+    X: pd.DataFrame, classifier: str = "logistic-regression"
+) -> Pipeline:
     """Impute + scale numeric columns, impute + one-hot categorical columns."""
     nums = X.select_dtypes(include="number").columns.tolist()
     cats = X.columns.difference(nums).tolist()
@@ -128,7 +161,7 @@ def build_pipeline(X: pd.DataFrame) -> Pipeline:
     return Pipeline(
         [
             ("prep", ColumnTransformer(transforms)),
-            ("classifier", LogisticRegression(max_iter=1000, class_weight="balanced")),
+            ("classifier", make_classifier(classifier)),
         ]
     )
 
@@ -179,7 +212,7 @@ def save_model(
         **metadata,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(bundle, path)
+    joblib.dump(bundle, path, compress=3)
 
 
 def _check_columns(df: pd.DataFrame, columns: tuple[str, ...]) -> None:
@@ -188,27 +221,24 @@ def _check_columns(df: pd.DataFrame, columns: tuple[str, ...]) -> None:
         raise ValueError(f"Columns not found: {missing}")
 
 
-def train(
+def load_dataset(
     csv_path: Path,
     target: str,
-    output: Path,
     group: str | None = None,
     *,
     partition: str | None = None,
     features: tuple[str, ...] | None = None,
     categorical: tuple[str, ...] = (),
     unique_key: tuple[str, ...] = (),
-    model_output: Path | None = None,
-    tracker: Any = None,
-) -> dict[str, Any]:
-    """Fit the baseline on ``csv_path`` and write the test classification report.
+) -> Dataset:
+    """Read, check and split a labelled CSV.
 
     ``group`` names a column (e.g. the radiograph file name) used only to keep
     related rows on the same side of the split; it is not used as a feature.
     ``partition`` names an existing train / dev column used instead of a new
     split. ``features`` restricts the inputs, ``categorical`` lists the ones to
     encode even if they look numeric. Rows sharing the same ``unique_key`` are
-    all excluded. ``model_output`` saves the fitted model and its input schema.
+    all excluded.
     """
     df = pd.read_csv(csv_path)
     if target not in df:
@@ -235,19 +265,43 @@ def train(
         X = df.drop(columns=[c for c in (target, group, partition) if c is not None])
     else:
         X = df[list(features)]
+    if X.shape[1] == 0:
+        raise ValueError("No input features")
     X = X.astype({name: str for name in categorical})
     y = df[target]
-    pipe = build_pipeline(X)
     if partition is not None:
         train_idx, test_idx = partition_rows(df[partition], groups)
     else:
         train_idx, test_idx = split_rows(X, y, groups)
+    return Dataset(X, y, groups, train_idx, test_idx, rows_read)
+
+
+def train(
+    csv_path: Path,
+    target: str,
+    output: Path,
+    group: str | None = None,
+    *,
+    classifier: str = "logistic-regression",
+    model_output: Path | None = None,
+    tracker: Any = None,
+    extra_metrics: dict[str, float] | None = None,
+    **options: Any,
+) -> dict[str, Any]:
+    """Fit ``classifier`` on ``csv_path`` and write the test classification report.
+
+    ``options`` go to ``load_dataset``. ``model_output`` saves the fitted model
+    and its input schema; ``extra_metrics`` are only recorded with the run.
+    """
+    data = load_dataset(csv_path, target, group, **options)
+    X, y, train_idx, test_idx = data.X, data.y, data.train_idx, data.test_idx
+    pipe = build_pipeline(X, classifier)
     pipe.fit(X.loc[train_idx], y.loc[train_idx])
     report = evaluate(pipe, X.loc[test_idx], y.loc[test_idx])
     report["majority_reference"] = majority_reference(y[train_idx], y[test_idx])
     report["rows"] = {
-        "read": rows_read,
-        "excluded": rows_read - len(df),
+        "read": data.rows_read,
+        "excluded": data.rows_read - len(X),
         "train": len(train_idx),
         "test": len(test_idx),
     }
@@ -262,21 +316,22 @@ def train(
     }
     data_sha256 = hashlib.sha256(Path(csv_path).read_bytes()).hexdigest()
     tracker = tracker or NullTracker()
-    with tracker.run("logistic-regression", {"status": "candidate"}) as run_id:
+    with tracker.run(classifier, {"status": "candidate"}) as run_id:
         tracker.log_params(
             {
-                "model": "LogisticRegression",
-                "class_weight": "balanced",
+                "model": classifier,
+                **pipe.named_steps["classifier"].get_params(),
                 "seed": SEED,
                 "features": ",".join(X.columns),
                 "data_sha256": data_sha256,
                 "rows": report["rows"],
             }
         )
-        tracker.log_metrics(metrics)
+        tracker.log_metrics({**metrics, **(extra_metrics or {})})
         tracker.log_artifact(output)
         if model_output is not None:
             metadata = {
+                "classifier": classifier,
                 "target": target,
                 "metrics": metrics,
                 "data_sha256": data_sha256,
