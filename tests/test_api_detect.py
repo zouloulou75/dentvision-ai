@@ -1,0 +1,121 @@
+"""/detect tests with a fake detector and blank images: no real radiograph."""
+
+import io
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from src.api import detector, main
+
+NAMES = {0: "Impacted", 1: "Caries"}
+
+
+class FakeYOLO:
+    """Mimics the few Ultralytics attributes that the API reads."""
+
+    calls: list[dict] = []
+
+    def __init__(self, weights):
+        self.overrides = {"imgsz": 1024}
+
+    def predict(self, image, **options):
+        FakeYOLO.calls.append({"size": image.size, "mode": image.mode, **options})
+        found = [([1, 2, 11, 22], 0.3, 1), ([5, 5, 25, 15], 0.9, 0)]
+        kept = [f for f in found if f[1] >= options["conf"]]
+        boxes = SimpleNamespace(
+            xyxy=np.array([f[0] for f in kept], dtype=float).reshape(-1, 4),
+            conf=np.array([f[1] for f in kept]),
+            cls=np.array([f[2] for f in kept], dtype=float),
+        )
+        return [SimpleNamespace(boxes=boxes, names=NAMES)]
+
+
+def encoded(image_format="PNG", mode="L", size=(40, 30)):
+    buffer = io.BytesIO()
+    Image.new(mode, size).save(buffer, format=image_format)
+    return buffer.getvalue()
+
+
+def post(client, data, **params):
+    return client.post("/detect", files={"file": ("x.png", data)}, params=params)
+
+
+@pytest.fixture()
+def weights(tmp_path, monkeypatch):
+    path = tmp_path / "best.pt"
+    path.write_bytes(b"fake")
+    monkeypatch.setenv("DENTVISION_YOLO_WEIGHTS", str(path))
+    monkeypatch.setenv("DENTVISION_TABULAR_MODEL", str(tmp_path / "absent.joblib"))
+    return path
+
+
+@pytest.fixture()
+def client(weights, monkeypatch):
+    FakeYOLO.calls = []
+    monkeypatch.setattr(detector, "load_yolo_class", lambda: FakeYOLO)
+    with TestClient(main.app) as test_client:
+        yield test_client
+
+
+@pytest.mark.parametrize("image_format", ["PNG", "JPEG"])
+def test_detections_are_sorted_and_in_pixels(client, image_format):
+    assert client.get("/health").json()["detector_status"] == "candidate"
+    response = post(client, encoded(image_format))
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["image_width"], body["image_height"]) == (40, 30)
+    assert [d["diagnosis"] for d in body["detections"]] == ["Impacted", "Caries"]
+    assert body["detections"][1]["box"] == {"x": 1, "y": 2, "width": 10, "height": 20}
+    assert body["status"] == "candidate"
+    assert "does not mean that the teeth are healthy" in body["disclaimer"]
+    call = FakeYOLO.calls[0]
+    assert (call["mode"], call["imgsz"], call["conf"]) == ("RGB", 1024, 0.25)
+
+
+def test_confidence_threshold(client):
+    detections = post(client, encoded(), min_confidence=0.5).json()["detections"]
+    assert [d["diagnosis"] for d in detections] == ["Impacted"]
+    assert post(client, encoded(), min_confidence=0.95).json()["detections"] == []
+    assert post(client, encoded(), min_confidence=2).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "data,message",
+    [
+        (b"not an image", "not a readable"),
+        (encoded()[:50], "not a readable"),
+        (encoded("GIF"), "not a readable"),
+        (encoded(mode="I;16"), "unsupported pixel mode"),
+    ],
+)
+def test_bad_files_are_refused(client, data, message):
+    response = post(client, data)
+    assert response.status_code == 422
+    assert message in response.json()["detail"]
+    assert FakeYOLO.calls == []
+
+
+def test_oversized_uploads_are_refused(client, monkeypatch):
+    monkeypatch.setattr(detector, "MAX_PIXELS", 100)
+    assert "larger than" in post(client, encoded()).json()["detail"]
+    monkeypatch.setattr(main, "MAX_BYTES", 10)
+    assert post(client, encoded()).status_code == 413
+
+
+def test_without_ultralytics_detect_is_unavailable(weights, monkeypatch):
+    def missing():
+        raise ModuleNotFoundError("ultralytics is not installed")
+
+    monkeypatch.setattr(detector, "load_yolo_class", missing)
+    with TestClient(main.app) as client:
+        assert client.get("/health").json()["detector_status"] == "not_available"
+        assert post(client, encoded()).status_code == 503
+
+
+def test_without_weights_detect_is_unavailable(weights):
+    weights.unlink()
+    with TestClient(main.app) as client:
+        assert post(client, encoded()).status_code == 503
