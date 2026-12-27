@@ -27,9 +27,9 @@ DentVision AI combine :
 
 | Statut | Composants |
 |---|---|
-| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; tests automatisés |
+| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; monitoring de l'API (Prometheus et Grafana), testé en local ; tests automatisés |
 | **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline DVC ; déploiement de l'API ; CI GitHub Actions |
-| **Planifié** | Prefect ; Evidently ; Prometheus et Grafana ; déploiement Blue/Green ; plateforme web 3D |
+| **Planifié** | Prefect ; Evidently ; déploiement Blue/Green ; plateforme web 3D |
 
 **Aucun modèle n'est validé cliniquement.** Le point `/predict` de l'API sert le modèle tabulaire avec le statut `candidate` ; il renvoie volontairement HTTP 503 tant qu'aucun modèle n'a été entraîné sur la machine (`models/` n'est pas dans Git). De même, `/detect` sert un détecteur YOLO candidat et renvoie HTTP 503 sans poids ; installation dans [docs/09](docs/09-IMPLEMENTATION.md).
 
@@ -155,6 +155,9 @@ python -m src.models.tabular_baseline --dentex --mlflow   # régression logistiq
 # API
 uvicorn src.api.main:app --reload               # /health, /predict, /detect
 docker build -t dentvision-api . && docker run -p 8000:8000 -v "$PWD/models:/app/models:ro" dentvision-api
+
+# API + monitoring (après docker build) : tableau de bord sur http://localhost:3000
+docker compose up -d
 ```
 
 Configurations : `configs/dataset.yaml`, `configs/yolo_baseline.yaml` (augmentations réalistes uniquement : aucun retournement, mosaic ni mixup) et `configs/yolo_experiments.yaml`. Les étapes DVC sont décrites dans `dvc.yaml`.
