@@ -1,0 +1,7 @@
+# Conditions for the tabular model to become champion (src/models/champion.py).
+# Proposed on 27/12/2026, after the Dev results were known: to be approved by the
+# teacher (decision D020). They are academic objectives, not a clinical validation.
+registered_model: dentvision-tabular
+targets:
+  macro_f1: 0.50                    # always answering "Caries" gives 0.20
+  recall Periapical Lesion: 0.70    # the rarest diagnosis, easily missed

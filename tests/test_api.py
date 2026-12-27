@@ -84,3 +84,40 @@ def test_features_must_match_the_model(model_client, features, message):
     response = model_client.post("/predict", json={"features": features})
     assert response.status_code == 422
     assert any(message in error for error in response.json()["detail"])
+
+
+def batch(*rows):
+    return {"items": [{"features": row} for row in rows]}
+
+
+def test_batch_gives_the_same_answers_as_single_requests(model_client):
+    rows = [VALID, {"area": -1.5, "tooth_number": "7"}, {"area": 0, "tooth_number": 8}]
+    response = model_client.post("/predict/batch", json=batch(*rows))
+    assert response.status_code == 200
+    single = [
+        model_client.post("/predict", json={"features": row}).json() for row in rows
+    ]
+    for one, many in zip(single, response.json()["predictions"], strict=True):
+        assert many["prediction"] == one["prediction"]
+        assert many["probabilities"] == pytest.approx(one["probabilities"])
+        assert many["disclaimer"] == one["disclaimer"]
+
+
+def test_batch_reports_every_invalid_item(model_client):
+    rows = [VALID, {"area": 1}, {**VALID, "extra": 1}]
+    response = model_client.post("/predict/batch", json=batch(*rows))
+    assert response.status_code == 422
+    assert response.json()["detail"] == [
+        {"item": 1, "errors": ["missing: tooth_number"]},
+        {"item": 2, "errors": ["unknown: extra"]},
+    ]
+
+
+def test_batch_size_is_limited(model_client):
+    assert model_client.post("/predict/batch", json=batch()).status_code == 422
+    too_many = batch(*[VALID] * 1001)
+    assert model_client.post("/predict/batch", json=too_many).status_code == 422
+
+
+def test_batch_without_a_model_is_unavailable(client):
+    assert client.post("/predict/batch", json=batch(VALID)).status_code == 503
