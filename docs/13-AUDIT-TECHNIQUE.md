@@ -95,7 +95,7 @@ Vérifiées avec `git check-ignore` dans un dépôt de test :
 |---|---|---|
 | core | numpy, pandas, pillow, pyyaml, scikit-learn | données, utilitaires |
 | `dev` | pytest, pytest-cov, httpx, black, flake8 | tests, lint |
-| `serving` | fastapi, uvicorn, pydantic, python-multipart | API, Docker, CI |
+| `serving` | fastapi, uvicorn, pydantic, python-multipart, prometheus-client | API, Docker, CI |
 | `cv-cpu` | torch 2.14.1+cpu, torchvision 0.29.1+cpu, ultralytics 8.4.218 | smoke test CPU, Docker |
 | `cv-gpu` | ultralytics 8.4.218 (torch CUDA fourni par la plateforme) | entraînement distant |
 | `mlops` | mlflow 3.18.0, dvc 3.67.1 | suivi, versionnement |
