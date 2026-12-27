@@ -27,7 +27,7 @@ DentVision AI combine :
 
 | Statut | Composants |
 |---|---|
-| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; monitoring de l'API (Prometheus et Grafana), testé en local ; détection de dérive des données (KS, Chi², PSI) avec rapport HTML ; réentraînement du modèle tabulaire par Prefect en cas de dérive, avec contrôle qualité, testé en local ; déploiement Blue/Green du modèle tabulaire avec retour arrière, testé en local ; tests automatisés |
+| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; monitoring de l'API (Prometheus et Grafana), testé en local ; détection de dérive des données (KS, Chi², PSI) avec rapport HTML ; réentraînement du modèle tabulaire par Prefect en cas de dérive, avec contrôle qualité, testé en local ; déploiement Blue/Green du modèle tabulaire avec retour arrière, testé en local ; prédictions par lot ; règle de promotion du champion tabulaire dans MLflow, avec approbation humaine ; tests automatisés |
 | **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline DVC ; déploiement de l'API ; CI GitHub Actions |
 | **Planifié** | plateforme web 3D |
 
@@ -154,7 +154,7 @@ python -m src.models.compare_tabular --mlflow             # compare et garde le 
 python -m src.models.tabular_baseline --dentex --mlflow   # régression logistique seule (remplace ce modèle)
 
 # API
-uvicorn src.api.main:app --reload               # /health, /predict, /detect
+uvicorn src.api.main:app --reload               # /health, /predict, /predict/batch, /detect
 docker build -t dentvision-api . && docker run -p 8000:8000 -v "$PWD/models:/app/models:ro" dentvision-api
 
 # API + monitoring (après docker build) : tableau de bord sur http://localhost:3000

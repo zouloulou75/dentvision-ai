@@ -32,3 +32,4 @@
 - **D017** (24/11/2026) — Couple figé torch 2.14.1 + torchvision 0.29.1 (CPU) ; profils de dépendances séparés ; verrouillage par empreintes (`requirements/smoke-cpu.lock.txt`).
 - **D018** (24/11/2026) — Seuil disque : aucune opération ne doit laisser moins de 3 Go libres.
 - **D019** (24/11/2026) — Recommandation tabulaire : approche B (région et numéro de dent saisis par le praticien), évolution vers C ; à valider par l'enseignant.
+- **D020** (27/12/2026, **proposition à valider par l'enseignant**) — Champion tabulaire : macro-F1 ≥ 0,50 et rappel des lésions périapicales ≥ 0,70 sur Dev, plus un approbateur nommé (D013). Seuils proposés après lecture des résultats Dev. Objectifs YOLO inchangés et non atteints : pas de champion YOLO.
