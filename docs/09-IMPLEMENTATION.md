@@ -1,7 +1,7 @@
 # DentVision AI — Implementation initiale
 
 ## Statut honnete
-Ce depot fournit une API executable, des tests, un audit, un inventaire et une conversion COCO -> YOLO des donnees DENTEX. Il **ne fournit pas** de modele dentaire entraine, de predictions cliniques, de pipeline DVC/MLflow/Prefect operationnel, ni de donnees DENTEX dans Git. L'endpoint `/predict` renvoie volontairement HTTP 503.
+Ce depot fournit une API executable, des tests, un audit, un inventaire et une conversion COCO -> YOLO des donnees DENTEX. Il **ne fournit pas** de modele dentaire valide, de predictions cliniques, de pipeline DVC/MLflow/Prefect operationnel, ni de donnees DENTEX dans Git. L'endpoint `/predict` sert la baseline tabulaire entrainee localement (statut `candidate`) et renvoie volontairement HTTP 503 sans modele.
 
 - **Sujet** : valide par l'enseignant.
 - **Dataset** : conformite aux criteres du guide non etablie (voir `docs/01-VALIDATION-DATASET.md`).
@@ -51,10 +51,22 @@ python -m src.data.convert_to_yolo \
 - Les taxonomies validation / test sont documentees dans `docs/10-DATASET-TAXONOMY.md`.
 
 ## Volet tabulaire
-`src/models/tabular_baseline.py` est un squelette pour un CSV **reellement annote**, pas pour des donnees generees artificiellement. Les lignes issues d'une meme radiographie doivent rester du meme cote du split :
+`src/models/tabular_baseline.py` est une regression logistique pour un CSV **reellement annote**, pas pour des donnees generees artificiellement. Les lignes issues d'une meme radiographie doivent rester du meme cote du split :
 ```bash
+python -m src.models.tabular_baseline --dentex --mlflow   # table DENTEX, regles du projet
 python -m src.models.tabular_baseline --csv data/processed/features.csv --target label --group file_name
 ```
+`--dentex` : identifiants et partition exclus des variables, partition Train / Dev du projet, 71 dents a plusieurs diagnostics exclues, `roi_std_intensity` retiree (redondante), classes ponderees, modele enregistre dans `models/tabular/model.joblib`.
+
+Resultats du 27/12/2026 sur Dev (739 lignes, 140 radiographies) ; la validation officielle n'a pas ete utilisee :
+
+| Modele | Accuracy | Macro-F1 | Balanced accuracy | ROC-AUC macro (OvR) |
+|---|---|---|---|---|
+| Toujours repondre « Caries » | 0,667 | 0,200 | 0,250 | 0,500 |
+| Regression logistique | 0,627 | 0,556 | 0,717 | 0,854 |
+
+F1 par classe : Impacted 0,81 ; Caries 0,69 ; Deep Caries 0,43 ; Periapical Lesion 0,29 (rappel 0,80 mais precision 0,18, sur 25 cas).
+
 Sans `--group`, le split est stratifie par ligne et n'est valable que pour des lignes independantes. Les caracteristiques reellement disponibles et leurs limites sont listees dans `docs/01-VALIDATION-DATASET.md`. Les tests utilisent uniquement des donnees synthetiques.
 
 ## Priorites suivantes

@@ -27,11 +27,11 @@ DentVision AI combine :
 
 | Statut | Composants |
 |---|---|
-| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; tests automatisés |
-| **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline d'entraînement YOLO11 n / s / m ; suivi MLflow et registre des modèles ; pipeline DVC ; API FastAPI ; Docker ; CI GitHub Actions ; baseline tabulaire |
+| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; baseline tabulaire (régression logistique) entraînée et servie par l'API comme modèle candidat ; tests automatisés |
+| **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline d'entraînement YOLO11 n / s / m ; suivi MLflow et registre des modèles ; pipeline DVC ; API FastAPI ; Docker ; CI GitHub Actions |
 | **Planifié** | premier entraînement ; ML tabulaire comparé ; Prefect ; Evidently ; Prometheus et Grafana ; déploiement Blue/Green ; plateforme web 3D |
 
-**Aucun modèle n'a encore été entraîné.** Le point `/predict` de l'API renvoie volontairement HTTP 503 tant qu'aucun modèle validé n'est enregistré.
+**Aucun modèle n'est validé cliniquement.** Le point `/predict` de l'API sert la baseline tabulaire avec le statut `candidate` ; il renvoie volontairement HTTP 503 tant qu'aucun modèle n'a été entraîné sur la machine (`models/` n'est pas dans Git).
 
 ## Architecture cible
 
@@ -149,12 +149,11 @@ python -m src.models.train_yolo --experiment yolo11n-baseline --mode full
 python -m src.models.evaluate_yolo --weights <best.pt> --partition dev
 
 # Machine Learning tabulaire
-python -m src.models.tabular_baseline --csv data/processed/tabular/annotation_features.csv \
-  --target diagnosis --group file_name
+python -m src.models.tabular_baseline --dentex --mlflow   # règles du projet ; écrit models/tabular/model.joblib
 
 # API
 uvicorn src.api.main:app --reload               # /health, /predict
-docker build -t dentvision-api . && docker run -p 8000:8000 dentvision-api
+docker build -t dentvision-api . && docker run -p 8000:8000 -v "$PWD/models:/app/models:ro" dentvision-api
 ```
 
 Configurations : `configs/dataset.yaml`, `configs/yolo_baseline.yaml` (augmentations réalistes uniquement : aucun retournement, mosaic ni mixup) et `configs/yolo_experiments.yaml`. Les étapes DVC sont décrites dans `dvc.yaml`.
