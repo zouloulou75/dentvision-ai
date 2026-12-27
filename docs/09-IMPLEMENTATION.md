@@ -1,7 +1,7 @@
 # DentVision AI — Implementation initiale
 
 ## Statut honnete
-Ce depot fournit une API executable, des tests, un audit, un inventaire et une conversion COCO -> YOLO des donnees DENTEX. Il **ne fournit pas** de modele dentaire valide, de predictions cliniques, de pipeline DVC/MLflow/Prefect operationnel, ni de donnees DENTEX dans Git. L'endpoint `/predict` sert la baseline tabulaire entrainee localement (statut `candidate`) et renvoie volontairement HTTP 503 sans modele.
+Ce depot fournit une API executable, des tests, un audit, un inventaire et une conversion COCO -> YOLO des donnees DENTEX. Il **ne fournit pas** de modele dentaire valide, de predictions cliniques, de pipeline DVC/MLflow/Prefect operationnel, ni de donnees DENTEX dans Git. L'endpoint `/predict` sert le modele tabulaire entraine localement (statut `candidate`) et renvoie volontairement HTTP 503 sans modele.
 
 - **Sujet** : valide par l'enseignant.
 - **Dataset** : conformite aux criteres du guide non etablie (voir `docs/01-VALIDATION-DATASET.md`).
@@ -65,7 +65,20 @@ Resultats du 27/12/2026 sur Dev (739 lignes, 140 radiographies) ; la validation 
 | Toujours repondre « Caries » | 0,667 | 0,200 | 0,250 | 0,500 |
 | Regression logistique | 0,627 | 0,556 | 0,717 | 0,854 |
 
-F1 par classe : Impacted 0,81 ; Caries 0,69 ; Deep Caries 0,43 ; Periapical Lesion 0,29 (rappel 0,80 mais precision 0,18, sur 25 cas).
+F1 par classe (regression logistique) : Impacted 0,81 ; Caries 0,69 ; Deep Caries 0,43 ; Periapical Lesion 0,29 (rappel 0,80 mais precision 0,18, sur 25 cas).
+
+### Comparaison avec un Random Forest (27/12/2026)
+`python -m src.models.compare_tabular --mlflow` choisit le modele par validation croisee sur Train seulement (5 plis, groupes par radiographie, macro-F1 moyen), puis mesure chaque modele sur Dev :
+
+| Modele | Macro-F1 CV (moyenne ± ecart-type) | Macro-F1 Dev | Balanced accuracy Dev | Accuracy Dev | ROC-AUC Dev |
+|---|---|---|---|---|---|
+| Regression logistique | 0,510 ± 0,010 | 0,556 | **0,717** | 0,627 | **0,854** |
+| Random Forest, feuille 1 | 0,543 ± 0,043 | 0,517 | 0,541 | **0,771** | 0,845 |
+| **Random Forest, feuille 5 (retenu)** | **0,554 ± 0,039** | **0,586** | 0,630 | 0,740 | 0,848 |
+| Random Forest, feuille 10 | 0,532 ± 0,036 | 0,572 | 0,666 | 0,705 | 0,843 |
+| Random Forest, feuille 20 | 0,509 ± 0,033 | 0,537 | 0,663 | 0,650 | 0,836 |
+
+L'ecart est faible au regard de l'ecart-type. Le Random Forest retenu donne moins de fausses alertes, mais son rappel sur Periapical Lesion est de 0,40 contre 0,80 pour la regression logistique (25 cas seulement). Si manquer une lesion est juge plus grave qu'une fausse alerte, la regression logistique reste preferable : critere a trancher par l'equipe.
 
 Sans `--group`, le split est stratifie par ligne et n'est valable que pour des lignes independantes. Les caracteristiques reellement disponibles et leurs limites sont listees dans `docs/01-VALIDATION-DATASET.md`. Les tests utilisent uniquement des donnees synthetiques.
 

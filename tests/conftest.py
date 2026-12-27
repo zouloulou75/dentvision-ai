@@ -238,3 +238,28 @@ def prepared(split_root):
         yaml.safe_dump(yolo), encoding="utf-8"
     )
     return root, config
+
+
+@pytest.fixture()
+def dentex_like_csv(tmp_path):
+    """Fake rows with the DENTEX columns: 40 radiographs, 5 teeth each."""
+    import numpy as np
+    import pandas as pd
+
+    from src.models.tabular_baseline import DENTEX_OPTIONS
+
+    rng = np.random.default_rng(0)
+    n = 200
+    numeric = set(DENTEX_OPTIONS["features"]) - set(DENTEX_OPTIONS["categorical"])
+    df = pd.DataFrame({name: rng.normal(size=n) for name in sorted(numeric)})
+    df["annotation_id"] = range(n)
+    df["file_name"] = np.repeat([f"img_{i}.png" for i in range(40)], 5)
+    df["partition"] = np.where(np.arange(n) < 150, "train", "dev")
+    df["quadrant"] = 1
+    df["tooth_number"] = np.tile([1, 2, 3, 4, 5], 40)
+    df["fdi_tooth"] = 10 + df["tooth_number"]
+    df["diagnosis"] = np.tile(["Caries", "Impacted", "Deep Caries", "Caries"], 50)
+    df.loc[1, "fdi_tooth"] = df.loc[0, "fdi_tooth"]  # one tooth, two diagnoses
+    path = tmp_path / "dentex_like.csv"
+    df.to_csv(path, index=False)
+    return path
