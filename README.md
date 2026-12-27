@@ -27,11 +27,11 @@ DentVision AI combine :
 
 | Statut | Composants |
 |---|---|
-| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; tests automatisés |
-| **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline d'entraînement YOLO11 n / s / m ; suivi MLflow et registre des modèles ; pipeline DVC ; API FastAPI ; Docker ; CI GitHub Actions |
-| **Planifié** | premier entraînement ; Prefect ; Evidently ; Prometheus et Grafana ; déploiement Blue/Green ; plateforme web 3D |
+| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; tests automatisés |
+| **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline DVC ; API FastAPI ; Docker ; CI GitHub Actions |
+| **Planifié** | Prefect ; Evidently ; Prometheus et Grafana ; déploiement Blue/Green ; plateforme web 3D |
 
-**Aucun modèle n'est validé cliniquement.** Le point `/predict` de l'API sert le modèle tabulaire avec le statut `candidate` ; il renvoie volontairement HTTP 503 tant qu'aucun modèle n'a été entraîné sur la machine (`models/` n'est pas dans Git).
+**Aucun modèle n'est validé cliniquement.** Le point `/predict` de l'API sert le modèle tabulaire avec le statut `candidate` ; il renvoie volontairement HTTP 503 tant qu'aucun modèle n'a été entraîné sur la machine (`models/` n'est pas dans Git). De même, `/detect` sert un détecteur YOLO candidat et renvoie HTTP 503 sans poids ; installation dans [docs/09](docs/09-IMPLEMENTATION.md).
 
 ## Architecture cible
 
@@ -153,7 +153,7 @@ python -m src.models.compare_tabular --mlflow             # compare et garde le 
 python -m src.models.tabular_baseline --dentex --mlflow   # régression logistique seule (remplace ce modèle)
 
 # API
-uvicorn src.api.main:app --reload               # /health, /predict
+uvicorn src.api.main:app --reload               # /health, /predict, /detect
 docker build -t dentvision-api . && docker run -p 8000:8000 -v "$PWD/models:/app/models:ro" dentvision-api
 ```
 

@@ -82,6 +82,27 @@ L'ecart est faible au regard de l'ecart-type. Le Random Forest retenu donne moin
 
 Sans `--group`, le split est stratifie par ligne et n'est valable que pour des lignes independantes. Les caracteristiques reellement disponibles et leurs limites sont listees dans `docs/01-VALIDATION-DATASET.md`. Les tests utilisent uniquement des donnees synthetiques.
 
+## API de detection (`/detect`)
+Recoit une radiographie (PNG ou JPEG 8 bits, 20 Mo au plus), renvoie les anomalies avec leur boite en pixels. L'image est decodee en memoire et jamais enregistree. `min_confidence` (0,25 par defaut) regle le compromis entre oublis et fausses alertes.
+
+1. Installer YOLO sur CPU : `pip install --extra-index-url https://download.pytorch.org/whl/cpu -e '.[serving,cv-cpu]'`.
+2. Telecharger `weights/best.pt` du run MLflow choisi et le placer dans `models/yolo/best.pt` (ou definir `DENTVISION_YOLO_WEIGHTS`).
+3. Relancer l'API : `/health` doit indiquer `"detector_status": "candidate"`.
+
+L'image Docker n'installe pas Ultralytics : `/detect` y renvoie HTTP 503.
+
+Mesures sur Dev (140 radiographies) enregistrees dans MLflow, meilleur entrainement de chaque configuration ; aucun objectif du projet (mAP50 0,80) n'est atteint :
+
+| Modele | Run | mAP50 | mAP50-95 | Precision | Rappel |
+|---|---|---|---|---|---|
+| yolo11n, 640 px | `57f5d232` | 0,444 | 0,281 | 0,465 | 0,490 |
+| yolo11n, 1024 px | `c37ec5d3` | 0,466 | 0,294 | 0,461 | 0,520 |
+| yolo11s, 640 px | `fcdbbe85` | 0,471 | 0,286 | **0,511** | **0,555** |
+| yolo11m, 640 px | `e01e9a3a` | 0,463 | 0,278 | 0,495 | 0,492 |
+| **yolo11s, 1024 px (utilise)** | `fc0e8bbf` | **0,474** | **0,304** | 0,495 | 0,523 |
+
+Les ecarts sont faibles : deux entrainements de yolo11s a 640 px donnent 0,453 et 0,471. L'alias `candidate` du registre designe le dernier entrainement inscrit, pas forcement le meilleur.
+
 ## Priorites suivantes
 - Choisir et figer la bibliotheque du detecteur ; copier les 677 images d'entrainement (`--copy-images`, environ 2,8 Go : liberer de l'espace disque) ; reserver une partie de l'entrainement, groupee par image, pour la selection de modele.
 - Pipeline DVC (audit -> inventaire -> conversion) et baseline YOLO suivie dans MLflow, entrainee uniquement sur l'entrainement.
