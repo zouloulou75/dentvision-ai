@@ -82,11 +82,20 @@ L'ecart est faible au regard de l'ecart-type. Le Random Forest retenu donne moin
 
 Sans `--group`, le split est stratifie par ligne et n'est valable que pour des lignes independantes. Les caracteristiques reellement disponibles et leurs limites sont listees dans `docs/01-VALIDATION-DATASET.md`. Les tests utilisent uniquement des donnees synthetiques.
 
+## Partage des modeles avec DVC
+Les deux modeles servis sont versionnes par DVC : Git garde `models/tabular/model.joblib.dvc` et `models/yolo/best.pt.dvc`, DagsHub garde les fichiers.
+
+- **Recuperer** : `dvc pull models/tabular/model.joblib models/yolo/best.pt`, avec l'acces DagsHub decrit dans le README.
+- **Publier une nouvelle version**, apres accord de l'equipe : `dvc add <fichier>`, commit du fichier `.dvc`, puis `dvc push <fichier>`.
+- **Revenir a une ancienne version** : `git checkout <commit> -- <fichier>.dvc`, puis `dvc checkout <fichier>.dvc`.
+
+Un reentrainement local ecrase `models/tabular/model.joblib` : `dvc status` le signale, et `dvc checkout --force models/tabular/model.joblib.dvc` remet la version partagee. Charger un fichier `.joblib` ou `.pt` peut executer du code : n'utiliser que ceux de l'equipe.
+
 ## API de detection (`/detect`)
 Recoit une radiographie (PNG ou JPEG 8 bits, 20 Mo au plus), renvoie les anomalies avec leur boite en pixels. L'image est decodee en memoire et jamais enregistree. `min_confidence` (0,25 par defaut) regle le compromis entre oublis et fausses alertes.
 
 1. Installer YOLO sur CPU : `pip install --extra-index-url https://download.pytorch.org/whl/cpu -e '.[serving,cv-cpu]'`.
-2. Telecharger `weights/best.pt` du run MLflow choisi et le placer dans `models/yolo/best.pt` (ou definir `DENTVISION_YOLO_WEIGHTS`).
+2. Recuperer les poids : `dvc pull models/yolo/best.pt` (run MLflow `fc0e8bbf`), ou definir `DENTVISION_YOLO_WEIGHTS` pour en utiliser d'autres.
 3. Relancer l'API : `/health` doit indiquer `"detector_status": "candidate"`.
 
 L'image Docker installe Ultralytics et PyTorch en version CPU. Les modeles n'y sont pas inclus : il faut monter le dossier `models/` (commande dans le README), sinon `/predict` et `/detect` renvoient HTTP 503. L'image occupe environ 3 Go : prevoir au moins 8 Go libres sur le disque de Docker pour la construction.
