@@ -9,6 +9,11 @@ trusted: loading a joblib file can execute code. Restart to load a new model.
 ``/detect`` runs the YOLO detector on an uploaded radiograph (src/api/detector.py)
 and also answers 503 without weights.
 
+``/second-opinion`` measures a region of a radiograph like the training table does,
+then answers like ``/predict``. The tooth number comes from ``/detect`` when the
+numbering weights are installed, and the user can always correct it.
+``/app/`` is the web page that uses these endpoints (src/api/web).
+
 ``/metrics`` exposes counters for Prometheus (src/monitoring/metrics.py).
 """
 
@@ -22,11 +27,22 @@ from typing import Annotated, Any
 
 import joblib
 import pandas as pd
-from fastapi import FastAPI, File, HTTPException, Query, Response, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from PIL import Image
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
-from src.api.detector import MAX_BYTES, load_detector, read_radiograph
+from src.api.detector import (
+    DEFAULT_TEETH_WEIGHTS,
+    MAX_BYTES,
+    TOOTH_CONFIDENCE,
+    load_detector,
+    number_teeth,
+    read_radiograph,
+)
+from src.data.tabular_features import image_rows
 from src.monitoring import metrics
 
 DEFAULT_MODEL = "models/tabular/model.joblib"
@@ -74,6 +90,7 @@ def load_model() -> dict[str, Any] | None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.model = load_model()
     app.state.detector = load_detector()
+    app.state.teeth = load_detector("DENTVISION_TEETH_WEIGHTS", DEFAULT_TEETH_WEIGHTS)
     model, detector = app.state.model, app.state.detector
     metrics.record_models(
         model["pipeline"].classes_ if model else None,
@@ -84,8 +101,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="DentVision AI", version="0.1.0", lifespan=lifespan)
 app.middleware("http")(metrics.measure_request)
+app.mount(
+    "/app", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="web"
+)
 app.state.model = None
 app.state.detector = None
+app.state.teeth = None
 
 
 class TabularRequest(BaseModel):
@@ -122,6 +143,7 @@ class Detection(BaseModel):
     diagnosis: str
     confidence: float
     box: Box
+    tooth: int | None = Field(None, description="FDI number, found automatically")
 
 
 class DetectionResponse(BaseModel):
@@ -148,6 +170,22 @@ def feature_errors(
     return errors
 
 
+def uploaded_radiograph(file: UploadFile) -> Image.Image:
+    """Decode an upload, or answer 413 or 422 with the reason."""
+    data = file.file.read(MAX_BYTES + 1)
+    if len(data) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail=f"File over {MAX_BYTES} bytes")
+    try:
+        return read_radiograph(data)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+@app.get("/", include_in_schema=False)
+def home() -> RedirectResponse:
+    return RedirectResponse("/app/")
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     model = app.state.model
@@ -157,6 +195,7 @@ def health() -> dict[str, str]:
         "model_name": model.get("classifier", "unnamed") if model else "none",
         "model_id": model["model_id"] if model else "none",
         "detector_status": "candidate" if app.state.detector else "not_available",
+        "teeth_status": "candidate" if app.state.teeth else "not_available",
     }
 
 
@@ -238,17 +277,49 @@ def detect(
             status_code=503,
             detail="No detector is available: weights or Ultralytics are missing.",
         )
-    data = file.file.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise HTTPException(status_code=413, detail=f"File over {MAX_BYTES} bytes")
-    try:
-        image = read_radiograph(data)
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+    image = uploaded_radiograph(file)
     detections = detector.detect(image, min_confidence)
     metrics.record_detections(detections)
+    if detections and app.state.teeth:
+        teeth = app.state.teeth.detect(image, TOOTH_CONFIDENCE)
+        detections = number_teeth(detections, teeth)
     return DetectionResponse(
         image_width=image.width,
         image_height=image.height,
         detections=detections,
     )
+
+
+Pixels = Annotated[float, Form(ge=0, allow_inf_nan=False)]
+
+
+@app.post("/second-opinion")
+def second_opinion(
+    file: Annotated[UploadFile, File(description="Panoramic radiograph, PNG or JPEG")],
+    x: Pixels,
+    y: Pixels,
+    width: Pixels,
+    height: Pixels,
+    tooth: Annotated[int, Form(description="FDI number of the tooth")],
+) -> Prediction:
+    """Tabular opinion on one region, measured with the code used for training."""
+    model = loaded_model()
+    if tooth // 10 not in range(1, 5) or tooth % 10 not in range(1, 9):
+        raise HTTPException(status_code=422, detail="tooth: not a permanent FDI number")
+    image = uploaded_radiograph(file)
+    # one pixel of tolerance: detected boxes are not rounded
+    if x + width > image.width + 1 or y + height > image.height + 1:
+        raise HTTPException(status_code=422, detail="The region is outside the image")
+    if min(width, height) < 3:
+        raise HTTPException(status_code=422, detail="The region is too small")
+    box = {
+        "bbox": [x, y, width, height],
+        "quadrant": str(tooth // 10),
+        "tooth_number": str(tooth % 10),
+    }
+    row = image_rows({"upload": [box]}, "upload", image)[0]
+    features = {name: row[name] for name in model["features"] if name in row}
+    errors = feature_errors(model, features)
+    if errors:
+        raise HTTPException(status_code=422, detail=errors)
+    return predict_rows(model, [features])[0]

@@ -50,6 +50,7 @@ def weights(tmp_path, monkeypatch):
     path.write_bytes(b"fake")
     monkeypatch.setenv("DENTVISION_YOLO_WEIGHTS", str(path))
     monkeypatch.setenv("DENTVISION_TABULAR_MODEL", str(tmp_path / "absent.joblib"))
+    monkeypatch.setenv("DENTVISION_TEETH_WEIGHTS", str(tmp_path / "teeth.pt"))
     return path
 
 
@@ -129,3 +130,25 @@ def test_without_weights_detect_is_unavailable(weights):
     weights.unlink()
     with TestClient(main.app) as client:
         assert post(client, encoded()).status_code == 503
+
+
+def tooth(number, x):
+    box = {"x": x, "y": 0, "width": 10, "height": 20}
+    return {"diagnosis": number, "confidence": 0.9, "box": box}
+
+
+def test_each_anomaly_gets_the_tooth_it_overlaps_most():
+    found = [tooth("Caries", 2), tooth("Caries", 9), tooth("Caries", 60)]
+    numbered = detector.number_teeth(found, [tooth("18", 0), tooth("17", 10)])
+    assert [d["tooth"] for d in numbered] == [18, 17, None]
+    assert detector.number_teeth(found[:1], [])[0]["tooth"] is None
+
+
+def test_tooth_numbers_are_optional(client, weights, monkeypatch):
+    assert client.get("/health").json()["teeth_status"] == "not_available"
+    assert post(client, encoded()).json()["detections"][0]["tooth"] is None
+    boxes = [{**tooth("48", 5), "box": {"x": 5, "y": 5, "width": 20, "height": 10}}]
+    fake = SimpleNamespace(detect=lambda image, confidence: boxes)
+    monkeypatch.setattr(main.app.state, "teeth", fake)
+    teeth = [d["tooth"] for d in post(client, encoded()).json()["detections"]]
+    assert teeth == [48, None]
