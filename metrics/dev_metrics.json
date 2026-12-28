@@ -1,0 +1,38 @@
+{
+  "tabular": {
+    "model": "logistic-regression",
+    "dvc_md5": "702ed10cb14573be8a29644ea4dcb20c",
+    "metrics": {
+      "macro_f1": 0.5558,
+      "recall Caries": 0.568,
+      "recall Deep Caries": 0.5086,
+      "recall Impacted": 0.9905,
+      "recall Periapical Lesion": 0.8
+    }
+  },
+  "yolo": {
+    "model": "yolo11s-1024",
+    "run_id": "fc0e8bbfa4474e0b8e27a19bede74092",
+    "dvc_md5": "d0fbe161620cedd5783624a2b1546907",
+    "metrics": {
+      "precision": 0.4952,
+      "recall": 0.5225,
+      "f1": 0.5085,
+      "mAP50": 0.4743,
+      "mAP50-95": 0.3041
+    }
+  },
+  "teeth": {
+    "model": "yolo11s-teeth-1024",
+    "run_id": "d10f720a10ab4e349c6ebff403a80853",
+    "dvc_md5": "460cb4d6d10eedc9ece2c2c560bdea96",
+    "metrics": {
+      "precision": 0.9154,
+      "recall": 0.9248,
+      "f1": 0.9201,
+      "mAP50": 0.9493,
+      "mAP50-95": 0.5404,
+      "right number on detected anomalies": 0.8992
+    }
+  }
+}
