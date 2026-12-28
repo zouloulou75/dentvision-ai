@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le projet · DentVision AI</title>
+<meta name="description" content="Données, modèles, résultats, chaîne MLOps et limites de DentVision AI, projet du module MLOps de TEK-UP 2026.">
+<link rel="icon" href="/app/mark.png">
+<link rel="stylesheet" href="/app/base.css">
+<link rel="stylesheet" href="/app/site.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="/app/mark.png" alt="" width="34" height="34"><b>DentVision <span>AI</span></b></a>
+  <nav class="pages" aria-label="Pages du site"><a href="/">Accueil</a><a href="/projet" aria-current="page">Le projet</a><a href="/app/">Espace dentiste</a></nav>
+</header>
+
+<main>
+<div class="hero short">
+  <div class="wrap">
+    <div>
+      <h1>De la radiographie annotée au site en ligne</h1>
+      <p class="lead">Comment détecter des anomalies dentaires automatiquement, tout en gardant des modèles fiables, traçables et capables d’évoluer&nbsp;? Voici notre réponse, avec ce qu’elle réussit et ce qu’elle rate encore.</p>
+    </div>
+  </div>
+</div>
+
+<section class="wrap split" aria-labelledby="t-donnees">
+  <div>
+    <h2 id="t-donnees">Les données</h2>
+    <p>677 radiographies panoramiques du jeu public DENTEX, où des experts ont marqué 3&nbsp;521 anomalies. 537 servent à apprendre et 140 à choisir le meilleur modèle.</p>
+    <p>46 autres radiographies ont été gardées à part. Elles n’ont servi qu’une fois, pour l’évaluation finale.</p>
+  </div>
+  <table class="bars">
+    <caption>Anomalies marquées par les experts</caption>
+    <tbody>
+      <tr><th scope="row">Carie</th><td><i style="--v:100%"></i>2&nbsp;184</td></tr>
+      <tr><th scope="row">Dent incluse</th><td><i style="--v:27.7%"></i>604</td></tr>
+      <tr><th scope="row">Carie profonde</th><td><i style="--v:26.3%"></i>575</td></tr>
+      <tr><th scope="row">Lésion périapicale</th><td><i style="--v:7.2%"></i>158</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="tinted" aria-labelledby="t-modeles">
+  <div class="wrap">
+    <h2 id="t-modeles">Trois modèles se complètent</h2>
+    <ol class="steps wide">
+      <li><h3>Repérer l’anomalie</h3><p>Un premier modèle YOLO11 encadre les zones suspectes et leur donne un nom. Nous avons comparé cinq entraînements pour choisir celui-ci.</p></li>
+      <li><h3>Trouver la dent</h3><p>Un second YOLO11 reconnaît les 32 dents. Quand l’anomalie est bien repérée, le numéro proposé est juste 9 fois sur 10.</p></li>
+      <li><h3>Donner un second avis</h3><p>Une régression logistique mesure la zone&nbsp;: contraste, texture, taille, position. Si elle n’est pas d’accord, la page affiche «&nbsp;à vérifier&nbsp;».</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap" aria-labelledby="resultats">
+  <h2 id="resultats">Les résultats</h2>
+  <p class="measure">Mesurés une seule fois, sur les 46 radiographies gardées à part. «&nbsp;Retrouvées&nbsp;»&nbsp;: la part des vraies anomalies que le modèle a vues. «&nbsp;Alertes justes&nbsp;»&nbsp;: la part de ses alertes qui étaient vraies.</p>
+  <table class="bars two">
+    <thead><tr><th scope="col">Anomalie</th><th scope="col">Retrouvées</th><th scope="col">Alertes justes</th><th scope="col">Cas</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Dent incluse</th><td><i style="--v:90%"></i>90&nbsp;%</td><td><i style="--v:72%"></i>72&nbsp;%</td><td>40</td></tr>
+      <tr><th scope="row">Carie profonde</th><td><i style="--v:56%"></i>56&nbsp;%</td><td><i style="--v:56%"></i>56&nbsp;%</td><td>32</td></tr>
+      <tr><th scope="row">Carie</th><td><i style="--v:40%"></i>40&nbsp;%</td><td><i style="--v:39%"></i>39&nbsp;%</td><td>101</td></tr>
+      <tr><th scope="row">Lésion périapicale</th><td><i style="--v:28%"></i>28&nbsp;%</td><td><i style="--v:29%"></i>29&nbsp;%</td><td>9</td></tr>
+    </tbody>
+    <tfoot><tr><th scope="row">Moyenne des quatre</th><td><i style="--v:53%"></i>53&nbsp;%</td><td><i style="--v:49%"></i>49&nbsp;%</td><td>182</td></tr></tfoot>
+  </table>
+  <p class="measure small">Le chiffre des lésions périapicales repose sur 9 cas seulement&nbsp;: il est très incertain. Score global (mAP50)&nbsp;: 0,478. Notre ambition de départ, 0,80, n’est pas atteinte.</p>
+</section>
+
+<section class="tinted" aria-labelledby="t-chaine">
+  <div class="wrap">
+    <h2 id="t-chaine">La chaîne MLOps</h2>
+    <p class="measure">Chaque étape laisse une trace, et une personne garde la décision finale.</p>
+    <ol class="chain">
+      <li><h3>Versionner</h3><p>Chaque résultat peut être relié aux données qui l’ont produit.</p><b>DVC, Git</b></li>
+      <li><h3>Comparer</h3><p>Tous les entraînements sont suivis, y compris ceux qui ont échoué.</p><b>MLflow, DagsHub</b></li>
+      <li><h3>Tester</h3><p>Chaque modification du code passe des contrôles automatiques.</p><b>GitHub Actions</b></li>
+      <li><h3>Mettre en ligne</h3><p>La nouvelle version démarre à côté de l’ancienne. Les visiteurs n’y passent que si elle fonctionne.</p><b>Docker, Blue/Green</b></li>
+      <li><h3>Surveiller</h3><p>Des tableaux de bord montrent les requêtes, les temps de réponse et les anomalies trouvées.</p><b>Prometheus, Grafana</b></li>
+      <li><h3>Réentraîner</h3><p>Si les images changent, le modèle du second avis est réentraîné. Il doit passer un contrôle qualité, puis être approuvé par une personne.</p><b>Prefect</b></li>
+    </ol>
+    <p class="measure small">Sur ce site, les étapes 1 à 4 sont en place. La surveillance et le réentraînement tournent sur la machine de l’équipe.</p>
+  </div>
+</section>
+
+<section class="wrap" aria-labelledby="t-limites">
+  <h2 id="t-limites">Les limites</h2>
+  <ul class="limits">
+    <li><b>Aucune validation clinique.</b> C’est un prototype de recherche, pas un dispositif médical.</li>
+    <li><b>Un seul jeu de données.</b> Une radiographie prise avec un autre appareil peut donner de moins bons résultats.</li>
+    <li><b>Des anomalies rares.</b> Les lésions périapicales manquent d’exemples et sont souvent ratées.</li>
+  </ul>
+  <p class="actions"><a class="button primary" href="/app/">Essayer l’espace dentiste</a><a class="button light" href="https://github.com/zouloulou75/dentvision-ai">Lire le code source</a></p>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>DentVision AI est un prototype de recherche, pas un dispositif médical.</p>
+    <p><a href="https://github.com/zouloulou75/dentvision-ai">Code source</a> (AGPL-3.0) · Données d’apprentissage&nbsp;: <a href="https://arxiv.org/abs/2305.19112">DENTEX (Hamamci et al., 2023)</a>, CC BY-NC-SA 4.0 · Détection&nbsp;: Ultralytics YOLO11, AGPL-3.0</p>
+  </div>
+</footer>
+</body>
+</html>

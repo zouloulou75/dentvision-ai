@@ -1,0 +1,23 @@
+/* Shared by the three pages: fonts, colours, buttons, top bar */
+@font-face{font-family:Manrope;src:url("fonts/Manrope-Bold.ttf");font-weight:700;font-display:swap}
+@font-face{font-family:Inter;src:url("fonts/Inter-Regular.ttf");font-weight:400;font-display:swap}
+@font-face{font-family:Inter;src:url("fonts/Inter-SemiBold.ttf");font-weight:600;font-display:swap}
+:root{--bg:#07161d;--panel:#0e2733;--raised:#123241;--line:#27505f;--text:#e9f2f5;--sub:#a9c3cc;--teal:#087f8c;--mint:#b8e4d4;--ink:#06141a}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+h1,h2,h3{font-family:Manrope,sans-serif;font-weight:700}
+ul,ol{list-style:none}
+button,.button{font:600 14px Inter,sans-serif;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:9px;min-height:40px;padding:0 15px;cursor:pointer}
+button:hover:not(:disabled),.button:hover{background:var(--raised)}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+.primary:hover:not(:disabled){background:#0a6e79}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:12px 20px;border-bottom:1px solid #1d404e;background:var(--bg);color:var(--text)}
+.brand{display:flex;align-items:center;gap:10px;font-family:Manrope,sans-serif;font-size:19px;color:inherit;text-decoration:none}
+.brand span{color:var(--mint)}
+.pages{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14.5px}
+.pages a{color:var(--sub);text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}
+.pages a:hover{color:var(--text)}
+.pages a[aria-current]{color:var(--text);border-color:var(--mint)}

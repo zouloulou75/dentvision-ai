@@ -1,9 +1,14 @@
 """Web page and /second-opinion, with a model fitted on synthetic rows."""
 
 import io
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urljoin
 
 import numpy as np
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -35,14 +40,41 @@ def ask(client, **changes):
     return client.post("/second-opinion", files=files, data={**REGION, **changes})
 
 
-def test_home_leads_to_the_page(client):
-    page = client.get("/")
-    assert page.url.path == "/app/"
+@pytest.mark.parametrize("path", ["/", "/projet", "/app/"])
+def test_each_page_and_its_links_answer(client, path):
+    page = client.get(path)
     assert "pas un dispositif médical" in page.text
-    for name in ("app.js", "style.css", "dentition.js", "mark.png"):
-        file = client.get(f"/app/{name}")
-        assert file.status_code == 200
+    links = set(re.findall(r'(?:href|src)="([^":]+)"', page.text))
+    assert {"/", "/projet", "/app/"} <= links
+    for link in links:
+        file = client.get(urljoin(path, link))
+        assert file.status_code == 200, link
         assert file.headers["cache-control"] == "no-cache"
+
+
+def test_radiographs_are_analysed_one_at_a_time(client, monkeypatch):
+    running, together = [], []
+
+    def slow(file):
+        running.append(file)
+        time.sleep(0.05)
+        together.append(len(running))
+        running.pop()
+        raise HTTPException(status_code=422)
+
+    monkeypatch.setattr(main, "uploaded_radiograph", slow)
+    main.app.state.detector = "ready"
+    detect = {"url": "/detect", "files": {"file": b"x"}}
+    with ThreadPoolExecutor() as pool:
+        answers = [pool.submit(ask, client) for _ in range(3)]
+        answers += [pool.submit(client.post, **detect) for _ in range(3)]
+    assert [answer.result().status_code for answer in answers] == [422] * 6
+    assert together == [1] * 6
+
+
+def test_a_full_queue_refuses_new_radiographs(client, monkeypatch):
+    monkeypatch.setattr(main, "MAX_WAITING", 0)
+    assert ask(client).status_code == 429
 
 
 def test_opinion_uses_the_training_measurements(client):

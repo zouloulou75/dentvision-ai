@@ -41,7 +41,9 @@ async function call(path, fields) {
   if (response.ok) return response.json();
   throw new Error({
     413: 'Le fichier dépasse 20 Mo.',
-    422: 'L’API a refusé ces données : image illisible ou région inutilisable.',
+    429: 'Trop de demandes en ce moment. Réessayez dans une minute.',
+    504: 'Trop de demandes en ce moment. Réessayez dans une minute.',
+    422: 'Image refusée : elle est illisible, dépasse 16 millions de pixels, ou la région est inutilisable.',
     503: 'Le modèle n’est pas installé sur ce serveur.',
   }[response.status] || `Erreur ${response.status} de l’API.`);
 }
@@ -50,7 +52,7 @@ async function showStatus() {
   let health = null;
   try { health = await (await fetch('/health')).json(); } catch { /* shown as not available */ }
   const models = [['Détection', health && health.detector_status === 'candidate'], ['Numéro des dents', health && health.teeth_status === 'candidate'], ['Second avis', health && health.model_status !== 'not_trained']];
-  $('status').replaceChildren(...models.map(([name, on]) => element('li', `${name} : ${on ? 'disponible' : 'indisponible'}`, on ? '' : 'off')));
+  $('status').replaceChildren(...models.filter(([, on]) => !on).map(([name]) => element('li', `${name} : indisponible`)));
 }
 
 // ---- detection -----------------------------------------------------------------

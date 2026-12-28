@@ -12,7 +12,12 @@ and also answers 503 without weights.
 ``/second-opinion`` measures a region of a radiograph like the training table does,
 then answers like ``/predict``. The tooth number comes from ``/detect`` when the
 numbering weights are installed, and the user can always correct it.
-``/app/`` is the web page that uses these endpoints (src/api/web).
+Web pages (src/api/web): ``/`` presents the idea and the team, ``/projet`` the project,
+and ``/app/`` is the tool that uses these endpoints.
+
+Radiographs are analysed one at a time: a large one takes up to 1 GB of memory, so a
+few together would stop the API. The next ones wait for their turn; when too many wait,
+the answer is 429.
 
 ``/metrics`` exposes counters for Prometheus (src/monitoring/metrics.py).
 """
@@ -20,15 +25,17 @@ numbering weights are installed, and the user can always correct it.
 import hashlib
 import math
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from functools import partial, wraps
 from pathlib import Path
 from typing import Annotated, Any
 
 import joblib
 import pandas as pd
+from anyio import CapacityLimiter, to_thread
 from fastapi import FastAPI, File, Form, HTTPException, Query, Response, UploadFile
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -46,8 +53,10 @@ from src.api.detector import (
 from src.data.tabular_features import image_rows
 from src.monitoring import metrics
 
+WEB = Path(__file__).parent / "web"
 DEFAULT_MODEL = "models/tabular/model.joblib"
 MAX_BATCH = 1000
+MAX_WAITING = 20  # radiographs, about 40 s: a public proxy gives up after 60 s
 TRAIN_PROPORTIONS = (1.60, 2.33)  # width / height, range of the 537 Train images
 DISCLAIMER = (
     "Research output, not a medical device: candidate model without clinical "
@@ -90,6 +99,7 @@ def load_model() -> dict[str, Any] | None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    app.state.turn = CapacityLimiter(1)
     app.state.model = load_model()
     app.state.detector = load_detector()
     app.state.teeth = load_detector("DENTVISION_TEETH_WEIGHTS", DEFAULT_TEETH_WEIGHTS)
@@ -112,9 +122,7 @@ class WebPage(StaticFiles):
 
 app = FastAPI(title="DentVision AI", version="0.1.0", lifespan=lifespan)
 app.middleware("http")(metrics.measure_request)
-app.mount(
-    "/app", WebPage(directory=Path(__file__).parent / "web", html=True), name="web"
-)
+app.mount("/app", WebPage(directory=WEB, html=True), name="web")
 app.state.model = None
 app.state.detector = None
 app.state.teeth = None
@@ -194,9 +202,27 @@ def uploaded_radiograph(file: UploadFile) -> Image.Image:
         raise HTTPException(status_code=422, detail=str(error)) from error
 
 
+def one_at_a_time(endpoint: Callable) -> Callable:
+    """Queue the calls without using the threads that serve the pages."""
+
+    @wraps(endpoint)
+    async def queued(**arguments: Any) -> Any:
+        if app.state.turn.statistics().tasks_waiting >= MAX_WAITING:
+            raise HTTPException(status_code=429, detail="Too many radiographs waiting.")
+        call = partial(endpoint, **arguments)
+        return await to_thread.run_sync(call, limiter=app.state.turn)
+
+    return queued
+
+
 @app.get("/", include_in_schema=False)
-def home() -> RedirectResponse:
-    return RedirectResponse("/app/")
+def home() -> FileResponse:
+    return FileResponse(WEB / "accueil.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/projet", include_in_schema=False)
+def project() -> FileResponse:
+    return FileResponse(WEB / "projet.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health")
@@ -281,6 +307,7 @@ def predict_batch(payload: BatchRequest) -> BatchPrediction:
 
 
 @app.post("/detect")
+@one_at_a_time
 def detect(
     file: Annotated[UploadFile, File(description="Panoramic radiograph, PNG or JPEG")],
     min_confidence: Annotated[float, Query(ge=0.01, le=1)] = 0.25,
@@ -312,6 +339,7 @@ Pixels = Annotated[float, Form(ge=0, allow_inf_nan=False)]
 
 
 @app.post("/second-opinion")
+@one_at_a_time
 def second_opinion(
     file: Annotated[UploadFile, File(description="Panoramic radiograph, PNG or JPEG")],
     x: Pixels,

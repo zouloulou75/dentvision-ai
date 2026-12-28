@@ -27,7 +27,7 @@ TOOTH_MIN_IOU = 0.3  # below, the anomaly is not clearly on that tooth
 FORMATS = ("PNG", "JPEG")
 MODES = ("L", "RGB", "RGBA")  # 16-bit images would be clipped silently
 MAX_BYTES = 20 * 1024 * 1024
-MAX_PIXELS = 40_000_000
+MAX_PIXELS = 16_000_000  # memory; the largest DENTEX radiograph has 4.7 million
 
 logger = logging.getLogger(__name__)
 
