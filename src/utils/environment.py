@@ -40,11 +40,37 @@ def package_versions(names: tuple[str, ...] = PACKAGES) -> dict[str, str | None]
 
 
 def memory_gb(meminfo: Path = Path("/proc/meminfo")) -> dict[str, float | None]:
-    """Total and available RAM in GB (Linux /proc/meminfo); None elsewhere."""
+    """Total and available RAM in GB (Linux /proc/meminfo); Windows fallback."""
     try:
         lines = meminfo.read_text(encoding="utf-8").splitlines()
     except OSError:
-        return {"total": None, "available": None}
+        if meminfo != Path("/proc/meminfo") or os.name != "nt":
+            return {"total": None, "available": None}
+        try:
+            import ctypes
+
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            status = MEMORYSTATUSEX()
+            status.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
+            return {
+                "total": round(status.ullTotalPhys / 1e9, 1),
+                "available": round(status.ullAvailPhys / 1e9, 1),
+            }
+        except Exception:
+            return {"total": None, "available": None}
     kb = {
         line.split(":")[0]: int(line.split()[1])
         for line in lines

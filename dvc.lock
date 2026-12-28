@@ -82,8 +82,8 @@ stages:
       size: 22820
     - path: src/data/zip_images.py
       hash: md5
-      md5: 22c768c43970f0882ce53be2f12eacca
-      size: 2449
+      md5: 5c21b3cba5f851d97cc282e226e3ea8b
+      size: 2517
     params:
       configs/dataset.yaml:
         classes:
@@ -108,12 +108,12 @@ stages:
       size: 325
     - path: data/splits/class_distribution.png
       hash: md5
-      md5: f4763812788125a08df80b35ed848e0c
-      size: 31017
+      md5: b2b4a18d3036a52e342d9044a0fa115c
+      size: 30742
     - path: data/splits/dataset_fingerprint.json
       hash: md5
-      md5: 96c07b79ed5916129442d1b20371f42e
-      size: 772
+      md5: 391475edc2f92af30d5f8d53fd766948
+      size: 773
     - path: data/splits/dev_manifest.csv
       hash: md5
       md5: 8dfaef6f90a83d303eab437bf812e016
@@ -161,11 +161,11 @@ stages:
     outs:
     - path: reports/dentex_audit.json
       hash: md5
-      md5: 1273749f9ab4899f7954b3aad77216c8
-      size: 125074
+      md5: bd31f12ddd9575cb756faae47e3cde23
+      size: 125088
     - path: reports/dentex_audit.md
       hash: md5
-      md5: fe9b6c301c231a98c1597563bf9ec881
+      md5: 12f957423f3ef84553a2ba9adc4a01b7
       size: 7634
   materialize:
     cmd: python -m src.data.materialize_yolo --config configs/dataset.yaml 
@@ -199,8 +199,8 @@ stages:
       size: 120080
     - path: src/data/materialize_yolo.py
       hash: md5
-      md5: 9da4224b8a3e16c2557f820aa47d2e0a
-      size: 9239
+      md5: 88f7b4996f13b09044497588a433e394
+      size: 9476
     outs:
     - path: data/processed/yolo_dataset
       hash: md5
@@ -235,8 +235,8 @@ stages:
       size: 120080
     - path: src/data/materialize_yolo.py
       hash: md5
-      md5: 9da4224b8a3e16c2557f820aa47d2e0a
-      size: 9239
+      md5: 88f7b4996f13b09044497588a433e394
+      size: 9476
     params:
       configs/yolo_baseline.yaml:
         smoke:
@@ -285,8 +285,8 @@ stages:
       size: 8952
     - path: src/data/zip_images.py
       hash: md5
-      md5: 22c768c43970f0882ce53be2f12eacca
-      size: 2449
+      md5: 5c21b3cba5f851d97cc282e226e3ea8b
+      size: 2517
     outs:
     - path: data/processed/tabular
       hash: md5
