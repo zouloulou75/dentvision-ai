@@ -48,6 +48,8 @@ Lancer aussi une première fois la commande de l'étape 4 : elle dure environ 1 
 ### 1. La page web (1 min)
 Dans http://localhost:8000, importer `data/processed/yolo_dataset/images/dev/train_103.png` : trois dents incluses, numérotées 38, 28 et 18 automatiquement, avec le second avis. Confirmer la première. Dire que le numéro est une proposition à vérifier (juste 9 fois sur 10 sur Dev). L'API elle-même est visible dans http://localhost:8000/docs.
 
+Pour montrer les limites (facultatif) : importer une radiographie d'une autre source, aux proportions inhabituelles. La page avertit que les résultats peuvent être faux. Dire que le modèle a appris sur un seul jeu de données, et que le système le signale au lieu de le cacher.
+
 À dire : le modèle est un candidat de recherche. Une réponse vide ne signifie pas que les dents sont saines.
 
 ### 2. Le modèle dans MLflow (45 s)

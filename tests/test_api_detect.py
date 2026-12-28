@@ -77,6 +77,14 @@ def test_detections_are_sorted_and_in_pixels(client, image_format):
     assert (call["mode"], call["imgsz"], call["conf"]) == ("RGB", 1024, 0.25)
 
 
+@pytest.mark.parametrize(
+    "size, unusual", [((40, 20), False), ((40, 30), True), ((100, 40), True)]
+)
+def test_proportions_never_seen_in_training_are_reported(client, size, unusual):
+    body = post(client, encoded(size=size)).json()
+    assert body["unusual_image"] is unusual
+
+
 def test_confidence_threshold(client):
     detections = post(client, encoded(), min_confidence=0.5).json()["detections"]
     assert [d["diagnosis"] for d in detections] == ["Impacted"]
@@ -152,3 +160,14 @@ def test_tooth_numbers_are_optional(client, weights, monkeypatch):
     monkeypatch.setattr(main.app.state, "teeth", fake)
     teeth = [d["tooth"] for d in post(client, encoded()).json()["detections"]]
     assert teeth == [48, None]
+
+
+def test_anomalies_away_from_every_tooth_are_hidden(client, monkeypatch):
+    boxes = [{**tooth("48", 0), "box": {"x": 12, "y": 6, "width": 9, "height": 9}}]
+    fake = SimpleNamespace(detect=lambda image, confidence: boxes)
+    monkeypatch.setattr(main.app.state, "teeth", fake)
+    body = post(client, encoded()).json()  # the caries box ends at x = 11
+    assert [d["diagnosis"] for d in body["detections"]] == ["Impacted"]
+    assert body["hidden_outside_teeth"] == 1
+    fake.detect = lambda image, confidence: []  # no tooth recognised: nothing hidden
+    assert len(post(client, encoded()).json()["detections"]) == 2
