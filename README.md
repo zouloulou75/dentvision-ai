@@ -28,7 +28,7 @@ DentVision AI combine :
 | Statut | Composants |
 |---|---|
 | **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; monitoring de l'API (Prometheus et Grafana), testé en local ; détection de dérive des données (KS, Chi², PSI) avec rapport HTML ; réentraînement du modèle tabulaire par Prefect en cas de dérive, avec contrôle qualité, testé en local ; déploiement Blue/Green du modèle tabulaire avec retour arrière, testé en local ; prédictions par lot ; numérotation automatique des dents (YOLO11s, 32 classes FDI) ; page web (radiographie annotée, second avis, dentition 3D générique, synthèse imprimable), testée en local ; champions tabulaire et YOLO dans MLflow, promus après approbation humaine ; tests automatisés et CI GitHub Actions, avec rapport CML sur les pull requests ; pipeline DVC des données, partagé sur DagsHub |
-| **Préparé** (codé et testé, pas encore exécuté en réel) | déploiement de l'API sur un serveur |
+| **Préparé** (codé et testé, pas encore exécuté en réel) | mise en ligne de l'API sur un serveur, puis automatiquement à chaque fusion dans `main` (GitHub Actions), avec retour arrière |
 
 **Aucun modèle n'est validé cliniquement** : les modèles servis sont des candidats, pour la recherche uniquement. Ils ne sont pas dans Git : l'équipe les récupère avec `dvc pull` ([commandes](#obtenir-les-données)). Sans eux, `/predict` et `/detect` renvoient volontairement HTTP 503 plutôt qu'un faux résultat.
 
@@ -168,6 +168,9 @@ python -m flows.retraining --images <dossier>
 
 # Déploiement Blue/Green (après docker compose up -d) : docs/09
 python -m src.deployment.blue_green status
+
+# Mise en ligne sur un serveur (HTTPS, mot de passe) : docs/16
+infra/server/deploy.sh <nom de domaine>
 ```
 
 Configurations : `configs/dataset.yaml`, `configs/yolo_baseline.yaml` (augmentations réalistes uniquement : aucun retournement, mosaic ni mixup) et `configs/yolo_experiments.yaml`. Les étapes DVC sont décrites dans `dvc.yaml`.
@@ -175,8 +178,8 @@ Configurations : `configs/dataset.yaml`, `configs/yolo_baseline.yaml` (augmentat
 ## Qualité
 
 ```bash
-pytest                                     # 156 tests réussis ; 9 tests d'intégration à part (-m integration)
-pytest --cov=src                           # 98,44 % de couverture
+pytest                                     # 9 tests d'intégration à part (-m integration)
+pytest --cov=src                           # couverture ; 75 % au moins dans la CI
 black --check src tests && flake8 src tests --max-line-length=88 --extend-ignore=E203,W503
 ```
 
@@ -223,7 +226,9 @@ Les deux volets (Deep Learning et Machine Learning tabulaire) sont menés par le
 [GPU distant](docs/11-REMOTE-GPU-TRAINING.md) ·
 [Volet tabulaire](docs/12-TABULAR-DATASET-FEASIBILITY.md) ·
 [Audit technique](docs/13-AUDIT-TECHNIQUE.md) ·
-[Licences](docs/14-LICENCES.md)
+[Licences](docs/14-LICENCES.md) ·
+[Démonstration](docs/15-DEMO.md) ·
+[Mise en ligne](docs/16-DEPLOIEMENT.md)
 
 ## Licences et citation
 

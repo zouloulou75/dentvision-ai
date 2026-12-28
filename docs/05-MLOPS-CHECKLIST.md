@@ -20,10 +20,11 @@
 - [x] Tests unitaires, schémas, inférence ; couverture >75 % : [tests/](../tests), seuil imposé par la CI
 - [x] GitHub Actions lint + tests ; rapport CML sur PR
   - Lint et tests en place ; rapport CML ([cml_report.py](../scripts/cml_report.py)) publié en commentaire, première fois sur la [PR 19](https://github.com/zouloulou75/dentvision-ai/pull/19).
+  - En plus du critère : à chaque fusion dans `main`, image Docker publiée puis mise en ligne ([deploy.yml](../.github/workflows/deploy.yml), [docs/16](16-DEPLOIEMENT.md)). Testé en local, pas encore exécuté sur le serveur.
 
 ## 5. Orchestration et déploiement — 3 pts
 - [x] Prefect 3.x : flow, tasks, retries, work pool, CRON : [retraining.py](../flows/retraining.py), [prefect.yaml](../prefect.yaml)
-- [x] Blue/Green, Canary ou Shadow ; stratégie rollback : [blue_green.py](../src/deployment/blue_green.py)
+- [x] Blue/Green, Canary ou Shadow ; stratégie rollback : [blue_green.py](../src/deployment/blue_green.py) pour le modèle, [release.sh](../infra/server/release.sh) pour le code
 
 ## 6. Observabilité — 4 pts
 - [x] KS sur variables numériques, Chi² sur catégorielles, PSI formel : [drift.py](../src/monitoring/drift.py) ; variables acceptées par l'enseignant (D021)

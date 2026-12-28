@@ -1,0 +1,66 @@
+# Called by ci.yml after each merge into main that passes the tests: builds the image,
+# then puts it online (infra/server/release.sh, docs/16-DEPLOIEMENT.md).
+# "Run workflow" with "rollback" sends the users back to the previous version.
+name: Deployment
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      order:
+        description: Release main, or go back to the previous version
+        type: choice
+        options: [release, rollback]
+
+jobs:
+  image:
+    if: inputs.order != 'rollback'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      # The models are not in the image: the server has its own copy
+      - name: Build and publish the image
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+          TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+          docker buildx create --use
+          docker buildx build --push --tag "$IMAGE:$GITHUB_SHA" \
+            --build-arg "VERSION=$GITHUB_SHA" \
+            --cache-from "type=registry,ref=$IMAGE:cache" \
+            --cache-to "type=registry,ref=$IMAGE:cache,mode=max" .
+
+  release:
+    needs: image
+    # A rollback skips the image. Without DEPLOY_HOST, no server is ready yet.
+    if: ${{ !failure() && !cancelled() && vars.DEPLOY_HOST != '' }}
+    runs-on: ubuntu-latest
+    concurrency: production  # one release at a time
+    environment:  # its key is only given to main
+      name: production
+      url: https://${{ vars.DEPLOY_HOST }}
+    permissions:
+      packages: read  # the server pulls the image with the token of this job
+    env:
+      HOST: ${{ vars.DEPLOY_HOST }}
+      ORDER: ${{ inputs.order || 'release' }}
+    steps:
+      - name: Test the version on the server, then switch
+        env:
+          KEY: ${{ secrets.DEPLOY_KEY }}
+          KNOWN_HOST: ${{ vars.DEPLOY_KNOWN_HOST }}
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p -m 700 ~/.ssh
+          echo "$KNOWN_HOST" > ~/.ssh/known_hosts
+          (umask 077 && echo "$KEY" > ~/.ssh/key)
+          ssh -i ~/.ssh/key -o BatchMode=yes -o ServerAliveInterval=15 \
+            "dentvision@$HOST" "$ORDER $GITHUB_SHA" <<< "$TOKEN"
+      - name: Check the public address
+        run: |
+          health=$(curl -fsS --retry 5 "https://$HOST/health")
+          echo "$health"
+          [ "$ORDER" = rollback ] || [[ $health == *"$GITHUB_SHA"* ]]

@@ -18,6 +18,10 @@ RUN useradd --create-home appuser
 USER appuser
 # The API never needs the network: no package installation, no online check
 ENV YOLO_AUTOINSTALL=false YOLO_OFFLINE=true
+# Shown by /health; GitHub Actions gives the commit (.github/workflows/deploy.yml)
+ARG VERSION=local
+ENV DENTVISION_VERSION=$VERSION
+LABEL org.opencontainers.image.source=https://github.com/zouloulou75/dentvision-ai
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')" || exit 1
 # Models are not in the image: mount them with -v "$PWD/models:/app/models:ro"

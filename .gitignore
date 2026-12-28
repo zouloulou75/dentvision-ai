@@ -40,6 +40,7 @@ logs/
 *.key
 credentials*.json
 .dvc/config.local
+/infra/proxy/htpasswd
 
 # --- Python / tooling caches ---
 .venv/

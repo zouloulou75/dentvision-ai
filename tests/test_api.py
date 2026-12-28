@@ -41,6 +41,7 @@ def test_health(client):
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json()["model_status"] == "not_trained"
+    assert response.json()["version"] == "local"  # the commit, in a released image
 
 
 def test_prediction_is_not_fabricated(client):

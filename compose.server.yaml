@@ -1,0 +1,33 @@
+# Added to compose.yaml on a public server only, by infra/server/deploy.sh:
+# HTTPS address, password, limited resources, restart after a reboot.
+# nginx-proxy and acme-companion, already on the server, read the two *_HOST names.
+x-api: &api
+  restart: unless-stopped
+  # Other sites share this server. Usual need: 750 MB; very large images: 1.1 GB.
+  mem_limit: 1200m
+  cpus: 1.5
+
+services:
+  # One image per version: a release replaces the inactive one (infra/server/release.sh)
+  blue:
+    <<: *api
+    image: dentvision-api:blue
+
+  green:
+    <<: *api
+    image: dentvision-api:green
+
+  proxy:
+    restart: unless-stopped
+    environment:
+      VIRTUAL_HOST: ${DENTVISION_HOST:?set by infra/server/deploy.sh}
+      LETSENCRYPT_HOST: ${DENTVISION_HOST}
+    networks: [default, front]
+    volumes:
+      - ./infra/proxy/auth.conf:/etc/nginx/server.d/auth.conf:ro
+      - ./infra/proxy/htpasswd:/etc/nginx/server.d/htpasswd:ro
+
+networks:
+  front:
+    name: ${DENTVISION_NETWORK:?set by infra/server/deploy.sh}
+    external: true
