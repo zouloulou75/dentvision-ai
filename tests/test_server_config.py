@@ -1,4 +1,4 @@
-"""Public server: no access without the password, no untested version online."""
+"""Public server: one open port, limited analyses, no untested version online."""
 
 import os
 import shutil
@@ -15,16 +15,17 @@ def services(name):
     return yaml.safe_load((ROOT / name).read_text(encoding="utf-8"))["services"]
 
 
-def test_only_the_proxy_is_public_and_it_asks_for_the_password():
+def test_only_the_proxy_is_public_and_it_limits_the_analyses():
     base, server = services("compose.yaml"), services("compose.server.yaml")
     ports = [port for service in base.values() for port in service.get("ports", [])]
     assert ports and all(port.startswith("127.0.0.1:") for port in ports)
     assert not any("ports" in service for service in server.values())
     assert [n for n, s in server.items() if "VIRTUAL_HOST" in str(s)] == ["proxy"]
-    mounted = " ".join(server["proxy"]["volumes"])
-    assert "auth.conf:/etc/nginx/server.d/" in mounted and "htpasswd" in mounted
-    proxy = (ROOT / "infra/proxy/default.conf").read_text(encoding="utf-8")
-    assert "include /etc/nginx/server.d/*.conf;" in proxy
+    assert "limits.conf:/etc/nginx/conf.d/" in " ".join(server["proxy"]["volumes"])
+    limits = (ROOT / "infra/proxy/limits.conf").read_text(encoding="utf-8")
+    for path, zone in (("/detect", "detect"), ("/second-opinion", "opinion")):
+        assert f"{path} $binary_remote_addr;" in limits
+        assert f"limit_req zone={zone} " in limits
 
 
 RELEASE = f"release {'a' * 40}"

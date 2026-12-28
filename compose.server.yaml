@@ -1,9 +1,9 @@
 # Added to compose.yaml on a public server only, by infra/server/deploy.sh:
-# HTTPS address, password, limited resources, restart after a reboot.
+# HTTPS address, limited resources and visitors, restart after a reboot.
 # nginx-proxy and acme-companion, already on the server, read the two *_HOST names.
 x-api: &api
   restart: unless-stopped
-  # Other sites share this server. Usual need: 750 MB; very large images: 1.1 GB.
+  # Other sites share this server. Usual need: 750 MB; largest images: 1.1 GB.
   mem_limit: 1200m
   cpus: 1.5
 
@@ -24,8 +24,7 @@ services:
       LETSENCRYPT_HOST: ${DENTVISION_HOST}
     networks: [default, front]
     volumes:
-      - ./infra/proxy/auth.conf:/etc/nginx/server.d/auth.conf:ro
-      - ./infra/proxy/htpasswd:/etc/nginx/server.d/htpasswd:ro
+      - ./infra/proxy/limits.conf:/etc/nginx/conf.d/limits.conf:ro
 
 networks:
   front:

@@ -35,15 +35,6 @@ online=$(curl -s --max-time 5 "http://127.0.0.1:${DENTVISION_PROXY_PORT:-8000}/h
 [ -z "$online" ] || git merge-base --is-ancestor "$online" HEAD 2> /dev/null ||
   stop "la version en ligne est plus récente que ce dossier. Faites d'abord : git pull"
 
-# ---- password, asked once
-if [ ! -s infra/proxy/htpasswd ]; then
-  read -rp "Nom d'utilisateur pour ouvrir la page : " user
-  [[ $user =~ ^[A-Za-z0-9._-]+$ ]] || stop "utilisez seulement des lettres et des chiffres."
-  echo "Mot de passe, deux fois (rien ne s'affiche, c'est normal) :"
-  hash=$(openssl passwd -apr1)
-  printf '%s:%s\n' "$user" "$hash" > infra/proxy/htpasswd
-fi
-
 # ---- nginx-proxy: one more site
 # It refuses files over 1 MB unless the site says otherwise
 docker exec "$front" sh -c 'mkdir -p /etc/nginx/vhost.d && f="/etc/nginx/vhost.d/$1" &&
@@ -71,7 +62,7 @@ mkdir -p models/deployment/proxy
 docker build --build-arg "VERSION=$(git rev-parse HEAD 2> /dev/null || echo local)" \
   --tag dentvision-api:blue --tag dentvision-api:green .
 docker compose up -d --wait --no-build blue green
-docker compose up -d --force-recreate proxy # reads its configuration and password again
+docker compose up -d --force-recreate proxy # reads its configuration again
 
 # ---- GitHub Actions: an account that can only ask for a release
 id dentvision > /dev/null 2>&1 || useradd --create-home --shell /bin/sh dentvision
@@ -89,15 +80,10 @@ state=$(curl -s "http://127.0.0.1:${DENTVISION_BLUE_PORT:-8001}/health" || true)
 case $state in
   "" | *not_available* | *not_trained*) stop "un modèle n'est pas chargé : $state" ;;
 esac
-sleep 3
-if [ "$(code "http://127.0.0.1:${DENTVISION_PROXY_PORT:-8000}/app/")" != 401 ]; then
-  docker compose stop proxy
-  stop "la page ne demande pas de mot de passe : elle a été fermée."
-fi
 echo "Attente du certificat HTTPS (3 minutes au plus)..."
 for _ in $(seq 36); do
-  if [ "$(code "https://$host/app/")" = 401 ]; then
-    echo "En ligne : https://$host (avec le mot de passe)"
+  if [ "$(code "https://$host/")" = 200 ]; then
+    echo "En ligne, ouvert à tous : https://$host"
     exit 0
   fi
   sleep 5
