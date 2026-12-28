@@ -1,6 +1,7 @@
 """Public server: one open port, limited analyses, no untested version online."""
 
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -26,6 +27,15 @@ def test_only_the_proxy_is_public_and_it_limits_the_analyses():
     for path, zone in (("/detect", "detect"), ("/second-opinion", "opinion")):
         assert f"{path} $binary_remote_addr;" in limits
         assert f"limit_req zone={zone} " in limits
+    assert "~^/predict $binary_remote_addr;" in limits
+
+
+def test_only_radiographs_may_be_large():
+    """24 MB of JSON sent to /predict/batch took all the memory and stopped the API."""
+    proxy = (ROOT / "infra/proxy/default.conf").read_text(encoding="utf-8")
+    general, images = proxy.split("location ~ ^/(detect|second-opinion)$ {")
+    assert re.findall(r"client_max_body_size (\w+);", general) == ["1m"]
+    assert re.findall(r"client_max_body_size (\w+);", images) == ["25m"]
 
 
 RELEASE = f"release {'a' * 40}"

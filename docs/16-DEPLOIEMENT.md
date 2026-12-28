@@ -34,6 +34,7 @@ Le script vérifie d'abord les modèles, `nginx-proxy` et le nom de domaine, et 
 | Radiographies | 30 par minute et par visiteur, ce que le serveur peut analyser, dont 15 d'un coup ([limits.conf](../infra/proxy/limits.conf)) |
 | Seconds avis | 120 par minute et par visiteur, dont 60 d'un coup |
 | Mémoire | une seule analyse à la fois, les autres attendent leur tour (20 au plus) ; images de 16 millions de pixels et 20 Mo au plus (la plus grande radiographie DENTEX a 4,7 millions de pixels) |
+| Prédictions en JSON (`/predict`) | 1 Mo au plus (1 000 dents en font 0,4), comptées avec les radiographies : un seul message de 24 Mo arrêtait l'application, faute de mémoire |
 | Pages | jamais limitées, et rapides même quand des analyses attendent |
 | `/metrics`, Prometheus, Grafana | fermés au public |
 
@@ -75,7 +76,7 @@ L'environnement `production` n'accepte que la branche `main`. Sur le serveur, ce
 
 Relancer aussi le script si `nginx-proxy` a été recréé : il peut perdre le réglage qui autorise les fichiers de plus de 1 Mo.
 
-Grafana et Prometheus ne sont pas démarrés sur le serveur, pour économiser environ 400 Mo. Au besoin : `docker compose up -d prometheus grafana`, puis, depuis le PC, `ssh -L 3000:localhost:3000 ubuntu@dentvision.example.com` et http://localhost:3000.
+Grafana et Prometheus ne sont pas démarrés sur le serveur, pour économiser environ 400 Mo. Au besoin : `sudo docker compose up -d prometheus grafana`, puis, depuis le PC, `ssh -L 3000:localhost:3000 ubuntu@dentvision.example.com` et http://localhost:3000.
 
 ## Essais du 28/12/2026
 **Sur le serveur**, avec un visiteur permanent : mise en ligne depuis GitHub en 2 minutes (181 visites sur 181 réussies), retour arrière en 10 secondes (38 sur 38).
@@ -90,6 +91,7 @@ Grafana et Prometheus ne sont pas démarrés sur le serveur, pour économiser en
 | Huit images de 16 millions de pixels et quatre radiographies en même temps | toutes analysées, sans arrêt |
 | Vingt imports d'un coup par un visiteur | 16 acceptés, 4 refusés ; il ouvre encore les pages, et un autre visiteur n'est pas gêné |
 | Visiteur limité qui envoie une fausse adresse | toujours refusé |
+| Message JSON de 24 Mo | refusé aussitôt, pages toujours rapides |
 | Bascule Blue/Green et retour arrière | réussis |
 | Trois mises en ligne ou retours arrière et cinq versions en panne, avec un visiteur permanent | 260 visites sur 260 réussies |
 | Version qui ne démarre pas, n'a pas ses modèles ou n'analyse plus d'image | jamais mise en ligne |
