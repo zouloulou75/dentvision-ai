@@ -1,5 +1,5 @@
 # Conditions for the tabular model to become champion (src/models/champion.py).
-# Proposed on 27/12/2026, after the Dev results were known: to be approved by the
+# Proposed on 27/12/2026, after the Dev results were known: approved by the
 # teacher (decision D020). They are academic objectives, not a clinical validation.
 registered_model: dentvision-tabular
 targets:

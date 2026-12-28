@@ -1,6 +1,7 @@
 """Champion rules with a fake MLflow and synthetic rows."""
 
 import contextlib
+import json
 
 import pytest
 import yaml
@@ -19,6 +20,11 @@ class FakeClient:
     def create_model_version(self, name, source, run_id):
         self.source = source
         return type("Version", (), {"version": "7"})()
+
+    def search_model_versions(self, filter_string):
+        version = type("Version", (), {"version": "5", "run_id": "yolo-run"})
+        other = type("Version", (), {"version": "6", "run_id": "other"})
+        return [other, version]
 
     def set_registered_model_alias(self, name, alias, version):
         self.aliases[alias] = version
@@ -108,3 +114,50 @@ def test_project_targets_are_valid():
     config = yaml.safe_load(champion.CONFIG.read_text(encoding="utf-8"))
     assert config["registered_model"] == "dentvision-tabular"
     assert all(0 < target <= 1 for target in config["targets"].values())
+
+
+@pytest.fixture()
+def yolo(tmp_path, monkeypatch):
+    """A recorded YOLO evaluation, a fake MLflow and a function that runs the CLI."""
+    metrics = tmp_path / "dev_metrics.json"
+    entry = {"model": "yolo", "run_id": "yolo-run", "metrics": {"mAP50": 0.47}}
+    metrics.write_text(json.dumps({"yolo": entry}), encoding="utf-8")
+    tracker = FakeTracker()
+    monkeypatch.setattr(champion, "DEV_METRICS", metrics)
+    monkeypatch.setattr(champion, "MlflowTracker", lambda *arguments: tracker)
+
+    def run(*command, target=0.45, run_id="yolo-run"):
+        config = tmp_path / "yolo.yaml"
+        content = {"registered_model": "yolo", "run_id": run_id}
+        content["targets"] = {"mAP50": target}
+        config.write_text(yaml.safe_dump(content), encoding="utf-8")
+        return champion.main(["--config", str(config), *command])
+
+    return run, tracker
+
+
+def test_yolo_promotes_the_version_of_its_run(yolo):
+    run, tracker = yolo
+    assert run("promote", "--approved-by", "Ada Lovelace") == 0
+    assert tracker.client.aliases == {"champion": "5"}
+    assert tracker.client.tags["approved_by"] == "Ada Lovelace"
+    assert tracker.runs == []  # nothing is trained or registered again
+
+
+def test_yolo_below_target_is_refused(yolo):
+    run, tracker = yolo
+    assert run("promote", "--approved-by", "Ada Lovelace", target=0.8) == 1
+    assert tracker.client.aliases == {}
+
+
+def test_yolo_metrics_of_another_run_are_refused(yolo):
+    run, _ = yolo
+    with pytest.raises(ValueError, match="another run"):
+        run("check", run_id="other")
+
+
+def test_yolo_run_missing_from_registry_is_refused(yolo):
+    run, tracker = yolo
+    tracker.client.search_model_versions = lambda name: []
+    with pytest.raises(ValueError, match="expected one version"):
+        run("promote", "--approved-by", "Ada Lovelace")

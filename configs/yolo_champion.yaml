@@ -1,0 +1,10 @@
+# Conditions for the YOLO detector to become champion (src/models/champion.py).
+# 75 % of the best published DENTEX diagnosis scores (AP50 0.602, AP 0.376,
+# arXiv 2305.19112), rounded down. Chosen by the team on 28/12/2026, at the teacher's
+# request, after the Dev results were known (decision D022). The initial ambition
+# (mAP50 0.80, configs/yolo_baseline.yaml) is not met.
+registered_model: dentvision-yolo-detector
+run_id: fc0e8bbfa4474e0b8e27a19bede74092  # yolo11s-1024, already in the registry
+targets:
+  mAP50: 0.45
+  mAP50-95: 0.28
