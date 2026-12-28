@@ -1,7 +1,9 @@
 # DentVision AI — Implementation initiale
 
 ## Statut honnete
-Ce depot fournit une API executable, des tests, un audit, un inventaire et une conversion COCO -> YOLO des donnees DENTEX. Il **ne fournit pas** de modele dentaire valide, de predictions cliniques, de pipeline DVC/MLflow/Prefect operationnel, ni de donnees DENTEX dans Git. L'endpoint `/predict` sert le modele tabulaire entraine localement (statut `candidate`) et renvoie volontairement HTTP 503 sans modele.
+Etat au 28/12/2026. Ce depot fournit un pipeline de donnees DVC, des entrainements suivis dans MLflow (DagsHub), une API qui sert un modele tabulaire et un detecteur YOLO, un reentrainement Prefect, un deploiement Blue/Green, un monitoring et un controle de derive. Docker, Prefect et Blue/Green ont ete testes en local, pas sur un serveur.
+
+Il **ne fournit pas** de modele dentaire valide, de predictions cliniques, ni de donnees DENTEX ou de poids dans Git. Les modeles servis ont le statut `candidate` ; sans eux, `/predict` et `/detect` renvoient volontairement HTTP 503. YOLO n'atteint pas l'ambition initiale du projet (mAP50 0,80) : 0,478 sur la validation officielle, evaluee une seule fois.
 
 - **Sujet** : valide par l'enseignant.
 - **Dataset** : conformite aux criteres du guide non etablie (voir `docs/01-VALIDATION-DATASET.md`).
@@ -98,7 +100,43 @@ python -m src.models.champion promote --approved-by "Prenom Nom"  # decision hum
 
 Sans la variable `MLFLOW_TRACKING_URI`, l'inscription se fait dans `mlflow.db`, sur la machine locale. Le tag `model_id` de la version est l'identifiant affiche par `/health` : il permet de verifier que l'API sert bien le champion.
 
-**Limites.** Les conditions ont ete proposees apres avoir vu les resultats sur Dev : elles doivent etre approuvees par l'enseignant (D020) et presentees ainsi dans le rapport. Le rappel de 0,80 repose sur 25 lesions seulement. Champion signifie « retenu par l'equipe pour ce projet », pas « valide cliniquement » : l'API garde donc le statut `candidate`. YOLO n'a pas de champion, ses objectifs ne sont pas atteints.
+**Limites.** Les conditions ont ete proposees apres avoir vu les resultats sur Dev : l'enseignant les a acceptees (D020), et le rapport doit le preciser. Le rappel de 0,80 repose sur 25 lesions seulement. Champion signifie « retenu par l'equipe pour ce projet », pas « valide cliniquement » : l'API garde donc le statut `candidate`. 
+
+**Promu le 28/12/2026** sur DagsHub par Alaa Eddine Zamouri : `dentvision-tabular` version 1 (`model_id` `e8c6bbd08701`).
+
+### Champion YOLO
+Le detecteur est deja dans le registre (version 5) : la promotion ne fait que lui donner l'alias `champion`. **Promu le 28/12/2026** par Alaa Eddine Zamouri. Conditions de `configs/yolo_champion.yaml` (D022), soit 75 % des meilleurs scores publies sur DENTEX :
+
+| Condition (Dev) | yolo11s, 1024 px |
+|---|---|
+| mAP50 >= 0,45 | 0,474 |
+| mAP50-95 >= 0,28 | 0,304 |
+
+```bash
+python -m src.models.champion --config configs/yolo_champion.yaml check
+python -m src.models.champion --config configs/yolo_champion.yaml promote --approved-by "Prenom Nom"
+```
+
+**Limites.** Le seuil a ete fixe apres avoir vu les resultats sur Dev. L'ecart est du meme ordre que la variation entre deux entrainements identiques (0,453 et 0,471 pour yolo11s a 640 px). L'ambition initiale du projet (mAP50 0,80) n'est pas atteinte.
+
+### Evaluation finale sur la validation officielle (28/12/2026)
+Une seule execution, sur Kaggle, avec `models/yolo/best.pt` (yolo11s-1024, champion deja promu) : 46 radiographies, 182 annotations, jamais utilisees pour entrainer ou choisir un modele. Fichier : `reports/evaluation_benchmark_yolo11s-1024.json` (hors Git).
+
+| Mesure | Dev | Validation officielle |
+|---|---|---|
+| mAP50 | 0,474 | 0,478 |
+| mAP50-95 | 0,304 | 0,305 |
+| Precision | 0,495 | 0,488 |
+| Rappel | 0,522 | 0,534 |
+
+| Classe | Annotations | Precision | Rappel | AP50 |
+|---|---|---|---|---|
+| Impacted | 40 | 0,718 | 0,900 | 0,810 |
+| Caries | 101 | 0,385 | 0,396 | 0,378 |
+| Deep Caries | 32 | 0,559 | 0,562 | 0,443 |
+| Periapical Lesion | 9 | 0,291 | 0,277 | 0,280 |
+
+Les resultats globaux sont proches de ceux de Dev : pas de signe de surapprentissage du choix de modele sur Dev. Les seuils de promotion (mAP50 0,45 ; mAP50-95 0,28) sont respectes, mais pas l'ambition initiale (mAP50 0,80). Le chiffre des lesions periapicales repose sur 9 cas seulement : il est tres incertain. Ce modele n'est plus modifie ni reevalue sur cette partition.
 
 ## Partage des modeles avec DVC
 Les deux modeles servis sont versionnes par DVC : Git garde `models/tabular/model.joblib.dvc` et `models/yolo/best.pt.dvc`, DagsHub garde les fichiers.
@@ -111,6 +149,33 @@ Un reentrainement local ecrase `models/tabular/model.joblib` : `dvc status` le s
 
 ## Predictions par lot (`/predict/batch`)
 Envoie de 1 a 1 000 dents en une requete : `{"items": [{"features": {...}}, {"features": {...}}]}`, avec les memes variables que `/predict`. Les reponses sont dans le meme ordre. Si une dent est invalide, tout le lot est refuse (HTTP 422) avec le numero (a partir de 0) et les erreurs de chaque dent concernee : aucune reponse partielle ne passe inapercue.
+
+## Page web (`/app/`)
+http://localhost:8000/ ouvre la page servie par l'API (`src/api/web/` : HTML, CSS et JavaScript, sans dependance a installer).
+
+1. Importer une radiographie : la page appelle `/detect` et affiche les boites, avec un seuil de confiance reglable.
+2. Verifier le numero FDI propose pour chaque anomalie ; un clic sur la bonne dent le corrige (decision D023).
+3. La page appelle `/second-opinion` : l'API mesure la region avec le code qui a produit la table d'entrainement, puis interroge le modele tabulaire. Controle du 28/12/2026 sur 40 regions de Dev : memes probabilites qu'avec les lignes de la table.
+4. Confirmer ou ecarter la detection, puis imprimer la synthese ou l'enregistrer en PDF.
+
+La dentition 3D est un modele generique, pas une reconstruction du patient. Rien n'est enregistre : fermer ou recharger la page efface les avis. Le second avis a ete evalue sur des boites annotees a la main, pas sur celles de YOLO : sa qualite peut etre plus faible dans la page.
+
+## Numerotation des dents
+Le detecteur d'anomalies ne connait que 4 classes. Un second YOLO (`yolo11s-teeth-1024`, 32 classes FDI) trouve et numerote les dents ; `/detect` donne a chaque anomalie le numero de la dent qui la recouvre le mieux.
+
+- **Donnees** : sous-ensemble `quadrant_enumeration` de DENTEX, ou toutes les dents sont annotees. Commande : `python -m src.data.teeth_dataset --bundle build/teeth_dataset.zip`.
+- **Fuite evitee** : 103 radiographies identiques ou presque a la validation ou au test officiels sont exclues ; celles de notre Dev vont dans Dev. Reste 462 radiographies Train (13 167 dents) et 58 Dev (1 673 dents).
+- **Regle d'association** verifiee avec les annotations expertes : 97,2 % de bons numeros sur 1 299 anomalies (260 radiographies communes). C'est un plafond, obtenu avec des boites de dents parfaites.
+- **Entrainement** (28/12/2026, Kaggle, run MLflow `d10f720a`, version 1 de `dentvision-tooth-detector`, statut candidat) : 27 epoques, meilleure a la 17e. Sur les 58 radiographies Dev : mAP50 0,949, precision 0,915, rappel 0,925. Ces radiographies ont aussi servi a choisir l'epoque.
+- **Numero donne aux anomalies detectees sur Dev** : 358 justes sur 393 (91,1 %) ; sur les 82 radiographies jamais vues par ce modele, **214 sur 238 (89,9 %)**. L'erreur courante est la dent voisine (37 au lieu de 38). Les fausses alertes ne sont pas comptees, faute de numero de reference.
+- **Consequence** : le numero est une proposition, modifiable dans la page. Un mauvais numero peut changer le second avis.
+- **Sans les poids** (`dvc pull models/yolo_teeth/best.pt`), `/detect` fonctionne et la dent se choisit a la main.
+
+Mesure reproductible :
+```bash
+docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e PYTHONPATH=/app -v "$PWD:/app" -w /app --entrypoint python dentvision-api \
+  scripts/evaluate_tooth_numbers.py --output reports/tooth_numbers_dev.json
+```
 
 ## API de detection (`/detect`)
 Recoit une radiographie (PNG ou JPEG 8 bits, 20 Mo au plus), renvoie les anomalies avec leur boite en pixels. L'image est decodee en memoire et jamais enregistree. `min_confidence` (0,25 par defaut) regle le compromis entre oublis et fausses alertes.
@@ -167,7 +232,7 @@ Le tableau de bord se modifie dans `infra/grafana/dashboards/dentvision-api.json
 
 Controle des fausses alertes : sur 200 comparaisons entre radiographies de Train tirees au hasard (100 groupes de 50, 100 groupes de 140), aucune alerte globale ; au moins une variable signalee dans 4 cas, tous avec 50 radiographies.
 
-**Limites.** Le flou seul ne declenche pas l'alerte globale : regarder aussi les variables signalees. Le Chi2 traite les annotations comme independantes, ce qui est approximatif. Les seuils et le choix des variables doivent etre valides par l'enseignant (docs/05). L'API n'enregistre aucune radiographie : le controle se fait sur un dossier fourni. Une derive ne prouve pas que le modele est moins bon.
+**Limites.** Le flou seul ne declenche pas l'alerte globale : regarder aussi les variables signalees. Le Chi2 traite les annotations comme independantes, ce qui est approximatif. Les variables et la regle d'alerte ont ete acceptees par l'enseignant (D021). L'API n'enregistre aucune radiographie : le controle se fait sur un dossier fourni. Une derive ne prouve pas que le modele est moins bon.
 
 SciPy est utilise plutot qu'Evidently : les trois tests demandes tiennent en peu de code, sans 28 paquets supplementaires.
 
@@ -235,12 +300,13 @@ Deux versions identiques de l'API tournent en permanence, `blue` et `green`. Un 
 
 **Depuis l'ancienne version de compose.yaml** : `docker compose down --remove-orphans`, reconstruire l'image, puis `docker compose up -d`.
 
+## Rapport CML sur les pull requests
+A chaque pull request, la CI publie un commentaire, mis a jour a chaque commit : resultat des tests, couverture, et metriques Dev des modeles servis comparees a la branche cible (`scripts/cml_report.py`).
+
+**Limite.** La CI n'a ni DENTEX ni les poids : elle ne recalcule pas les metriques des modeles, elle lit `metrics/dev_metrics.json`. Quand un fichier `.dvc` de modele change, mettre a jour ce fichier (metriques et `dvc_md5`) ; sinon un test echoue. Aucun fichier n'est envoye au serveur d'images de CML (`--publish=false`).
+
 ## Priorites suivantes
-- Choisir et figer la bibliotheque du detecteur ; copier les 677 images d'entrainement (`--copy-images`, environ 2,8 Go : liberer de l'espace disque) ; reserver une partie de l'entrainement, groupee par image, pour la selection de modele.
-- Pipeline DVC (audit -> inventaire -> conversion) et baseline YOLO suivie dans MLflow, entrainee uniquement sur l'entrainement.
-- Faire valider par un expert la table de correspondance des taxonomies avant toute evaluation sur le test.
-- Construire la table tabulaire a partir des annotations d'entrainement (3 529 lignes) et faire valider sa recevabilite par l'enseignant.
-- CML.
+Voir [tasks/plan.md](../tasks/plan.md).
 
 ## Mission 3A (24/11/2026)
 | Étape | Commande | Sortie |
