@@ -1,7 +1,9 @@
-"""YOLO detector behind ``/detect``: weights loading, upload checks, inference.
+"""YOLO detectors behind ``/detect``: weights loading, upload checks, inference.
 
 Weights are read from ``models/yolo/best.pt`` (``DENTVISION_YOLO_WEIGHTS``
 overrides the path, which must be trusted: loading weights can execute code).
+A second, optional detector numbers the teeth: ``models/yolo_teeth/best.pt``
+(``DENTVISION_TEETH_WEIGHTS``). Without it, detections have no tooth number.
 Radiographs are decoded in memory and never written to disk.
 """
 
@@ -19,6 +21,9 @@ from PIL import Image, UnidentifiedImageError
 from src.models.yolo_common import load_yolo_class
 
 DEFAULT_WEIGHTS = "models/yolo/best.pt"
+DEFAULT_TEETH_WEIGHTS = "models/yolo_teeth/best.pt"
+TOOTH_CONFIDENCE = 0.25  # Ultralytics default
+TOOTH_MIN_IOU = 0.3  # below, the anomaly is not clearly on that tooth
 FORMATS = ("PNG", "JPEG")
 MODES = ("L", "RGB", "RGBA")  # 16-bit images would be clipped silently
 MAX_BYTES = 20 * 1024 * 1024
@@ -79,14 +84,41 @@ class Detector:
         return sorted(detections, key=lambda d: d["confidence"], reverse=True)
 
 
-def load_detector() -> Detector | None:
+def overlap(a: dict[str, float], b: dict[str, float]) -> float:
+    """Intersection over union of two boxes."""
+    width = min(a["x"] + a["width"], b["x"] + b["width"]) - max(a["x"], b["x"])
+    height = min(a["y"] + a["height"], b["y"] + b["height"]) - max(a["y"], b["y"])
+    shared = max(width, 0) * max(height, 0)
+    total = a["width"] * a["height"] + b["width"] * b["height"] - shared
+    return shared / total if total else 0.0
+
+
+def number_teeth(
+    detections: list[dict[str, Any]], teeth: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Give each anomaly the FDI number of the tooth it overlaps most, or None."""
+    numbered = []
+    for detection in detections:
+        best = max(
+            teeth, key=lambda t: overlap(detection["box"], t["box"]), default=None
+        )
+        if best and overlap(detection["box"], best["box"]) < TOOTH_MIN_IOU:
+            best = None
+        tooth = int(best["diagnosis"]) if best else None  # class names are FDI numbers
+        numbered.append({**detection, "tooth": tooth})
+    return numbered
+
+
+def load_detector(
+    variable: str = "DENTVISION_YOLO_WEIGHTS", default: str = DEFAULT_WEIGHTS
+) -> Detector | None:
     """Load the weights; None without a weights file or without Ultralytics."""
-    path = Path(os.environ.get("DENTVISION_YOLO_WEIGHTS") or DEFAULT_WEIGHTS)
+    path = Path(os.environ.get(variable) or default)
     if not path.is_file():
         return None
     try:
         yolo_class = load_yolo_class()
     except ModuleNotFoundError as error:
-        logger.warning("%s found but /detect is disabled: %s", path, error)
+        logger.warning("%s found but not loaded: %s", path, error)
         return None
     return Detector(yolo_class(str(path)))

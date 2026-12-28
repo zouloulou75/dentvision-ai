@@ -31,6 +31,7 @@ class FakeDetector:
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("DENTVISION_TABULAR_MODEL", str(tmp_path / "absent.joblib"))
     monkeypatch.setenv("DENTVISION_YOLO_WEIGHTS", str(tmp_path / "absent.pt"))
+    monkeypatch.setenv("DENTVISION_TEETH_WEIGHTS", str(tmp_path / "absent.pt"))
     with TestClient(main.app, raise_server_exceptions=False) as test_client:
         yield test_client
 

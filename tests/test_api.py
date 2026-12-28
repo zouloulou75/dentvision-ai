@@ -16,6 +16,7 @@ def client(tmp_path, monkeypatch):
     """API without a model, whatever is saved on this computer."""
     monkeypatch.setenv("DENTVISION_TABULAR_MODEL", str(tmp_path / "absent.joblib"))
     monkeypatch.setenv("DENTVISION_YOLO_WEIGHTS", str(tmp_path / "absent.pt"))
+    monkeypatch.setenv("DENTVISION_TEETH_WEIGHTS", str(tmp_path / "absent.pt"))
     with TestClient(app) as test_client:
         yield test_client
 
@@ -31,6 +32,7 @@ def model_client(tmp_path, monkeypatch):
     save_model(build_pipeline(X).fit(X, y), X, path, {})
     monkeypatch.setenv("DENTVISION_TABULAR_MODEL", str(path))
     monkeypatch.setenv("DENTVISION_YOLO_WEIGHTS", str(tmp_path / "absent.pt"))
+    monkeypatch.setenv("DENTVISION_TEETH_WEIGHTS", str(tmp_path / "absent.pt"))
     with TestClient(app) as test_client:
         yield test_client
 
