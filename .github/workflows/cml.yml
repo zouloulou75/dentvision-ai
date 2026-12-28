@@ -1,0 +1,30 @@
+name: CML
+on:
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: iterative/setup-cml@v2.1.0
+        with:
+          vega: false
+      - run: pip install -e '.[dev,serving]'
+      - run: pytest --cov=src --cov-report=json
+      - name: Rapport
+        env:
+          REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch --depth=1 origin main
+          git show FETCH_HEAD:metrics/models.json > base.json || echo "{}" > base.json
+          python -m src.monitoring.cml_report
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          cml comment update --target="pr/$PR" --publish=false report.md

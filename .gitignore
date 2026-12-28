@@ -52,3 +52,7 @@ __pycache__/
 coverage.xml
 htmlcov/
 .ipynb_checkpoints/
+
+/report.md
+/coverage.json
+/base.json
