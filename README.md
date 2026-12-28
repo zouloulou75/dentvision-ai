@@ -27,8 +27,7 @@ DentVision AI combine :
 
 | Statut | Composants |
 |---|---|
-| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; monitoring de l'API (Prometheus et Grafana), testé en local ; détection de dérive des données (KS, Chi², PSI) avec rapport HTML ; réentraînement du modèle tabulaire par Prefect en cas de dérive, avec contrôle qualité, testé en local ; déploiement Blue/Green du modèle tabulaire avec retour arrière, testé en local ; prédictions par lot ; numérotation automatique des dents (YOLO11s, 32 classes FDI) ; page web (radiographie annotée, second avis, dentition 3D générique, synthèse imprimable), testée en local ; champions tabulaire et YOLO dans MLflow, promus après approbation humaine ; tests automatisés et CI GitHub Actions, avec rapport CML sur les pull requests ; pipeline DVC des données, partagé sur DagsHub |
-| **Préparé** (codé et testé, pas encore exécuté en réel) | mise en ligne de l'API sur un serveur, puis automatiquement à chaque fusion dans `main` (GitHub Actions), avec retour arrière |
+| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; monitoring de l'API (Prometheus et Grafana), testé en local ; détection de dérive des données (KS, Chi², PSI) avec rapport HTML ; réentraînement du modèle tabulaire par Prefect en cas de dérive, avec contrôle qualité, testé en local ; déploiement Blue/Green du modèle tabulaire avec retour arrière, testé en local ; prédictions par lot ; numérotation automatique des dents (YOLO11s, 32 classes FDI) ; site web : accueil, présentation du projet et espace dentiste (radiographie annotée, second avis, dentition 3D générique, synthèse imprimable) ; mise en ligne sur un serveur, automatique à chaque fusion dans `main`, avec retour arrière ; champions tabulaire et YOLO dans MLflow, promus après approbation humaine ; tests automatisés et CI GitHub Actions, avec rapport CML sur les pull requests ; pipeline DVC des données, partagé sur DagsHub |
 
 **Aucun modèle n'est validé cliniquement** : les modèles servis sont des candidats, pour la recherche uniquement. Ils ne sont pas dans Git : l'équipe les récupère avec `dvc pull` ([commandes](#obtenir-les-données)). Sans eux, `/predict` et `/detect` renvoient volontairement HTTP 503 plutôt qu'un faux résultat.
 
@@ -153,7 +152,7 @@ python -m src.models.compare_tabular --mlflow             # compare et garde le 
 python -m src.models.tabular_baseline --dentex --mlflow   # régression logistique seule (remplace ce modèle)
 
 # API
-uvicorn src.api.main:app --reload               # page web : http://localhost:8000/ ; /predict, /detect, /second-opinion : /docs
+uvicorn src.api.main:app --reload               # site : http://localhost:8000/ ; /predict, /detect, /second-opinion : /docs
 docker build -t dentvision-api . && docker run -p 8000:8000 -v "$PWD/models:/app/models:ro" dentvision-api
 
 # API + monitoring (après docker build) : tableau de bord sur http://localhost:3000
@@ -169,7 +168,7 @@ python -m flows.retraining --images <dossier>
 # Déploiement Blue/Green (après docker compose up -d) : docs/09
 python -m src.deployment.blue_green status
 
-# Mise en ligne sur un serveur (HTTPS, mot de passe) : docs/16
+# Mise en ligne sur un serveur (HTTPS) : docs/16
 infra/server/deploy.sh <nom de domaine>
 ```
 
@@ -232,9 +231,9 @@ Les deux volets (Deep Learning et Machine Learning tabulaire) sont menés par le
 
 ## Licences et citation
 
-- **Code :** la licence du dépôt n'a pas encore été choisie (décision d'équipe en cours).
+- **Code :** [AGPL-3.0](LICENSE), © 2026 Alaa Eddine Zamouri, Molka Cherni et Sarra Touati. Cette licence ne couvre ni les données DENTEX, ni les photos de l'équipe (`src/api/web/equipe/`), à ne pas réutiliser.
 - **Données :** DENTEX, CC BY-NC-SA 4.0, usage non commercial avec attribution.
-- **Ultralytics YOLO11 :** AGPL-3.0. Toute mise à disposition publique du service devra en tenir compte (voir [docs/14](docs/14-LICENCES.md)).
+- **Ultralytics YOLO11 :** AGPL-3.0. C'est la raison du choix ci-dessus : le service est public, et chaque page donne le lien vers le code source (voir [docs/14](docs/14-LICENCES.md)).
 
 Si vous utilisez DENTEX, citez les auteurs :
 - Hamamci et al., *DENTEX: An Abnormal Tooth Detection with Dental Enumeration and Diagnosis Benchmark for Panoramic X-rays*, arXiv:2305.19112, 2023.

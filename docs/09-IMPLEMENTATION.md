@@ -150,8 +150,13 @@ Un reentrainement local ecrase `models/tabular/model.joblib` : `dvc status` le s
 ## Predictions par lot (`/predict/batch`)
 Envoie de 1 a 1 000 dents en une requete : `{"items": [{"features": {...}}, {"features": {...}}]}`, avec les memes variables que `/predict`. Les reponses sont dans le meme ordre. Si une dent est invalide, tout le lot est refuse (HTTP 422) avec le numero (a partir de 0) et les erreurs de chaque dent concernee : aucune reponse partielle ne passe inapercue.
 
-## Page web (`/app/`)
-http://localhost:8000/ ouvre la page servie par l'API (`src/api/web/` : HTML, CSS et JavaScript, sans dependance a installer).
+## Site web
+L'API sert trois pages (`src/api/web/` : HTML, CSS et JavaScript, sans dependance a installer) :
+- http://localhost:8000/ presente l'idee et l'equipe ;
+- http://localhost:8000/projet presente les donnees, les modeles, les resultats et les limites ;
+- http://localhost:8000/app/ est l'espace dentiste.
+
+Dans l'espace dentiste :
 
 1. Importer une radiographie : la page appelle `/detect` et affiche les boites, avec un seuil de confiance reglable.
 2. Verifier le numero FDI propose pour chaque anomalie ; un clic sur la bonne dent le corrige (decision D023).
@@ -182,7 +187,7 @@ docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e PYTHONPATH=/app -v "$PWD:/a
 ```
 
 ## API de detection (`/detect`)
-Recoit une radiographie (PNG ou JPEG 8 bits, 20 Mo au plus), renvoie les anomalies avec leur boite en pixels. L'image est decodee en memoire et jamais enregistree. `min_confidence` (0,25 par defaut) regle le compromis entre oublis et fausses alertes.
+Recoit une radiographie (PNG ou JPEG 8 bits, 20 Mo et 16 millions de pixels au plus), renvoie les anomalies avec leur boite en pixels. L'image est decodee en memoire et jamais enregistree. Une seule analyse a la fois, pour limiter la memoire : les demandes suivantes attendent leur tour. `min_confidence` (0,25 par defaut) regle le compromis entre oublis et fausses alertes.
 
 1. Installer YOLO sur CPU : `pip install --extra-index-url https://download.pytorch.org/whl/cpu -e '.[serving,cv-cpu]'`.
 2. Recuperer les poids : `dvc pull models/yolo/best.pt` (run MLflow `fc0e8bbf`), ou definir `DENTVISION_YOLO_WEIGHTS` pour en utiliser d'autres.

@@ -33,13 +33,13 @@
 - Aucun poids n'a été téléchargé pendant la Mission 3A (`allow_weights_download: false`).
 
 ## 4. Conséquences pour un déploiement futur
-- **AGPL-3.0, article 13 (usage en réseau)** : servir un modèle Ultralytics via l'API FastAPI à des utilisateurs distants oblige à leur proposer le code source complet du service sous AGPL-3.0, sauf licence Enterprise. Le dépôt n'a pas encore de fichier `LICENSE` : **décision d'équipe**.
+- **AGPL-3.0, article 13 (usage en réseau)** : servir un modèle Ultralytics via l'API FastAPI à des utilisateurs distants oblige à leur proposer le code source complet du service sous AGPL-3.0, sauf licence Enterprise. Le dépôt est sous **AGPL-3.0** depuis le 28/12/2026 ([LICENSE](../LICENSE)), et chaque page du site donne le lien vers le code source.
 - **CC BY-NC-SA 4.0** : aucun usage commercial des données ni des dérivés. Le statut juridique des poids entraînés vis-à-vis du « share-alike » n'est pas tranché : **non vérifié**.
 - **Clinique** : prototype académique, **pas un dispositif médical** ; aucun usage diagnostique.
 - MLflow, DVC et Prefect sont sous Apache-2.0 selon leurs dépôts (non revérifié dans cette mission).
 
 ## 5. Actions humaines requises
-1. Choisir la licence du dépôt, compatible AGPL-3.0 si Ultralytics est conservé.
+1. Fait le 28/12/2026 : le dépôt est sous AGPL-3.0, la licence d'Ultralytics.
 2. Valider avec l'enseignant ou l'établissement le transfert des radiographies vers une plateforme tierce, dans un espace **privé**.
 3. Déterminer la provenance et la licence de `test_data.zip`.
 4. Accepter la licence des poids avant de passer `allow_weights_download` à `true`.
@@ -60,4 +60,4 @@
 - **Usage local académique** (entraînement, évaluation, démonstration sur la machine de l'équipe, sans distribution) : l'AGPL ne crée pas d'obligation de publication ; ses obligations naissent de la **distribution** (« conveying ») ou de l'**article 13**.
 - **Article 13** : il vise une version **modifiée** du programme, mise à disposition d'utilisateurs par le réseau ; il impose de leur offrir le code source correspondant. Savoir si une API FastAPI qui importe Ultralytics sans le modifier constitue une version modifiée ou une œuvre dérivée est une **question d'interprétation**, non tranchée ici.
 - **Position d'Ultralytics** (README) : intégrer leurs logiciels et modèles à un produit ou service suppose soit le respect de l'AGPL-3.0, soit la licence Enterprise. C'est la position de l'éditeur, pas une conclusion juridique.
-- **Options à soumettre à l'équipe** (aucune choisie) : publier le dépôt sous une licence compatible AGPL-3.0 ; limiter l'API à une démonstration non exposée publiquement ; ou remplacer le détecteur par une implémentation sous licence permissive.
+- **Option choisie par l'équipe** (28/12/2026) : publier le dépôt sous AGPL-3.0. Options écartées : limiter l'API à une démonstration non exposée publiquement ; remplacer le détecteur par une implémentation sous licence permissive.

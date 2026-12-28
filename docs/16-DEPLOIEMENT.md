@@ -1,8 +1,8 @@
 # 16 — Mise en ligne sur un serveur
 
-> État au 28/12/2026 : installation et mise en ligne automatique testées en local (vrais `nginx-proxy`, SSH et registre d'images), pas encore exécutées sur le serveur.
+> État au 28/12/2026 : le site est installé sur le serveur. Chaque fusion dans `main` le met à jour, et le retour arrière a été essayé en réel.
 
-L'application s'ajoute à un serveur qui héberge déjà d'autres sites derrière `nginx-proxy` et `acme-companion`. Ces sites ne sont ni modifiés ni redémarrés. La page est réservée à l'équipe et à l'enseignant : HTTPS et mot de passe.
+L'application s'ajoute à un serveur qui héberge déjà d'autres sites derrière `nginx-proxy` et `acme-companion`. Ces sites ne sont ni modifiés ni redémarrés. Le site est en HTTPS et ouvert à tous, sans mot de passe, avec des [limites par visiteur](#un-site-ouvert-à-tous).
 
 ## Ce qu'il faut
 - Linux x86-64, Docker avec Compose, 2 processeurs, 10 Go de disque libres.
@@ -26,7 +26,18 @@ tar xzf ../modeles.tar.gz
 sudo infra/server/deploy.sh dentvision.example.com
 ```
 
-Le script vérifie d'abord les modèles, `nginx-proxy` et le nom de domaine, et s'arrête sans rien changer si l'un manque. Il demande ensuite un nom d'utilisateur et un mot de passe, construit l'image, démarre l'application et attend le certificat HTTPS. Si la page s'ouvre sans mot de passe, il la ferme.
+Le script vérifie d'abord les modèles, `nginx-proxy` et le nom de domaine, et s'arrête sans rien changer si l'un manque. Il construit ensuite l'image, démarre l'application et attend le certificat HTTPS.
+
+## Un site ouvert à tous
+| Protection | Réglage |
+|---|---|
+| Radiographies | 30 par minute et par visiteur, ce que le serveur peut analyser, dont 15 d'un coup ([limits.conf](../infra/proxy/limits.conf)) |
+| Seconds avis | 120 par minute et par visiteur, dont 60 d'un coup |
+| Mémoire | une seule analyse à la fois, les autres attendent leur tour (20 au plus) ; images de 16 millions de pixels et 20 Mo au plus (la plus grande radiographie DENTEX a 4,7 millions de pixels) |
+| Pages | jamais limitées, et rapides même quand des analyses attendent |
+| `/metrics`, Prometheus, Grafana | fermés au public |
+
+Au-delà, la page affiche « Trop de demandes en ce moment ». Les personnes connectées au même réseau Wi-Fi ont la même adresse et partagent ces limites : c'est à savoir pour une démonstration en salle.
 
 ## Mise en ligne automatique
 Une fois le serveur installé, chaque fusion dans `main` met l'application en ligne sans intervention.
@@ -56,8 +67,8 @@ L'environnement `production` n'accepte que la branche `main`. Sur le serveur, ce
 | Besoin | Commande, dans `dentvision-ai` |
 |---|---|
 | Mettre à jour l'application | rien : une fusion dans `main` suffit |
-| Mettre à jour à la main, ou après un changement de configuration (coupure de quelques secondes) | `git pull && sudo infra/server/deploy.sh dentvision.example.com` |
-| Changer le mot de passe | supprimer `infra/proxy/htpasswd`, puis la commande ci-dessus |
+| Appliquer un changement de `infra/proxy/` (coupure d'environ 1 seconde) | `git pull && sudo docker compose up -d --force-recreate proxy` |
+| Tout réinstaller, par exemple après un changement de Compose (coupure d'environ 15 secondes) | `git pull && sudo infra/server/deploy.sh dentvision.example.com` |
 | Voir l'état | `docker compose ps`, ou l'adresse `/health` |
 | Voir les erreurs | `docker compose logs --tail 50` |
 | Arrêter et retirer | `docker compose down` |
@@ -66,15 +77,19 @@ Relancer aussi le script si `nginx-proxy` a été recréé : il peut perdre le r
 
 Grafana et Prometheus ne sont pas démarrés sur le serveur, pour économiser environ 400 Mo. Au besoin : `docker compose up -d prometheus grafana`, puis, depuis le PC, `ssh -L 3000:localhost:3000 ubuntu@dentvision.example.com` et http://localhost:3000.
 
-## Essai local du 28/12/2026
-Un `nginx-proxy` et un autre site tournaient à côté, comme sur le serveur.
+## Essais du 28/12/2026
+**Sur le serveur**, avec un visiteur permanent : mise en ligne depuis GitHub en 2 minutes (181 visites sur 181 réussies), retour arrière en 10 secondes (38 sur 38).
+
+**En local**, avec un vrai `nginx-proxy` et un autre site à côté :
 
 | Essai | Résultat |
 |---|---|
 | Autre site pendant l'installation | 105 visites sur 105 réussies |
-| Page et `/detect` sans mot de passe, ou avec un mauvais | refusés (401) |
-| Radiographie de 3,7 Mo avec le mot de passe | dents 38, 28 et 18 trouvées |
-| Quatre images de 40 millions de pixels en même temps | l'API manque de mémoire et redémarre seule en 4 s ; autre site : 47 visites sur 47 réussies |
+| Radiographie de 3,7 Mo | dents 38, 28 et 18 trouvées |
+| Vingt-cinq visiteurs qui importent une radiographie en même temps | 21 servis, le dixième après 25 secondes et le dernier après 47 ; 4 invités aussitôt à réessayer ; pages toujours rapides |
+| Huit images de 16 millions de pixels et quatre radiographies en même temps | toutes analysées, sans arrêt |
+| Vingt imports d'un coup par un visiteur | 16 acceptés, 4 refusés ; il ouvre encore les pages, et un autre visiteur n'est pas gêné |
+| Visiteur limité qui envoie une fausse adresse | toujours refusé |
 | Bascule Blue/Green et retour arrière | réussis |
 | Trois mises en ligne ou retours arrière et cinq versions en panne, avec un visiteur permanent | 260 visites sur 260 réussies |
 | Version qui ne démarre pas, n'a pas ses modèles ou n'analyse plus d'image | jamais mise en ligne |
@@ -82,8 +97,8 @@ Un `nginx-proxy` et un autre site tournaient à côté, comme sur le serveur.
 | Autres ordres avec la clé de GitHub : commande, tunnel, Docker | refusés |
 
 ## Limites
-- **Un seul mot de passe partagé** : pas de compte par personne, pas de blocage après plusieurs essais. Le choisir long.
-- **Radiographies de patients** : ne pas en envoyer. L'image est traitée en mémoire et n'est pas enregistrée, mais ce prototype n'a pas été vérifié pour des données de santé réelles, et ce n'est pas un dispositif médical.
-- **Licence** : l'accès réservé suit l'option « démonstration non exposée publiquement » de [docs/14](14-LICENCES.md). L'ouvrir à tous demande d'abord de choisir la licence du dépôt.
+- **Pas de compte** : tout le monde a les mêmes droits. Les limites protègent d'un visiteur trop gourmand, pas d'une attaque organisée depuis de nombreuses adresses.
+- **Radiographies de patients** : ne pas en envoyer avec un nom. L'image est analysée puis effacée, jamais enregistrée, mais ce prototype n'a pas été vérifié pour des données de santé réelles, et ce n'est pas un dispositif médical.
+- **Licence** : un service public qui utilise YOLO doit respecter l'AGPL-3.0. Le code est sous cette licence, et chaque page donne le lien vers le code source ([docs/14](14-LICENCES.md)).
 - **Retour arrière d'une seule version** : pour revenir plus loin, annuler le commit dans `main` (`git revert`).
 - **Une seule machine** : si elle s'arrête, l'application s'arrête.
