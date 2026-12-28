@@ -8,9 +8,14 @@ x-api: &api
   cpus: 1.5
 
 services:
-  blue: *api
+  # One image per version: a release replaces the inactive one (infra/server/release.sh)
+  blue:
+    <<: *api
+    image: dentvision-api:blue
 
-  green: *api
+  green:
+    <<: *api
+    image: dentvision-api:green
 
   proxy:
     restart: unless-stopped

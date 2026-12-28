@@ -191,6 +191,7 @@ def health() -> dict[str, str]:
     model = app.state.model
     return {
         "status": "ok",
+        "version": os.environ.get("DENTVISION_VERSION", "local"),
         "model_status": model["status"] if model else "not_trained",
         "model_name": model.get("classifier", "unnamed") if model else "none",
         "model_id": model["model_id"] if model else "none",
