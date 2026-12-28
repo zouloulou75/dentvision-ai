@@ -9,7 +9,7 @@ Toutes les commandes se lancent depuis la racine du dépôt.
 | Page web : import, détection, second avis, synthèse | 28/12/2026, Linux, Chrome |
 | Dérive simulée (20 s) | 28/12/2026, Linux |
 | Docker, `/detect`, Blue/Green | 28/12/2026, Linux : `deploy` 13 s, bascule 3 s, retour arrière 3 s ; 300 requêtes `/predict` pendant l'essai, aucune erreur |
-| Grafana, Prefect | 27/12/2026 en local (`docs/09`) ; **à répéter sur la machine de la démo** |
+| Grafana, Prefect | 28/12/2026, Linux : requêtes visibles dans Grafana ; flow terminé en 1 min 20, `challenger_rejected`, modèle servi inchangé |
 
 ## La veille
 Il faut au moins 8 Go libres sur le disque de Docker pour construire l'image, plus la place de l'environnement Prefect.
@@ -24,7 +24,7 @@ python -m src.deployment.blue_green status
 
 # Prefect, dans un environnement séparé
 python3 -m venv .venv-prefect
-.venv-prefect/bin/python -m pip install -e '.[orchestration]' mlflow==3.18.0
+.venv-prefect/bin/python -m pip install -e '.[orchestration]' mlflow==3.18.0 scikit-learn==1.9.1   # même version que le modèle
 ```
 
 Faire une capture d'écran de chaque étape : elle servira de secours.
@@ -36,11 +36,13 @@ python -m src.deployment.blue_green status      # blue et green doivent répondr
 .venv-prefect/bin/prefect server start          # terminal 2, à laisser ouvert
 ```
 
+Si le port 3000 est déjà pris, lancer `export GRAFANA_PORT=3001` avant `docker compose up -d` et ouvrir http://localhost:3001.
+
 Ouvrir dans le navigateur : http://localhost:8000 (page web), http://localhost:3000 (Grafana), http://127.0.0.1:4200 (Prefect) et l'onglet *Models* de DagsHub.
 
 Importer une radiographie dans la page web : le premier appel est lent (environ 9 s), les suivants non.
 
-Lancer aussi une première fois la commande de l'étape 4 : son résultat sera déjà visible dans Prefect si elle est lente le jour même.
+Lancer aussi une première fois la commande de l'étape 4 : elle dure environ 1 min 20, donc son résultat doit déjà être visible dans Prefect pendant la démo.
 
 ## Déroulé
 ### 1. La page web (1 min)
@@ -62,7 +64,7 @@ xdg-open reports/drift/drift.html
 Résultat attendu : 4 variables sur 7 en dérive, alerte globale. À dire : la dérive est simulée en assombrissant les images.
 
 ### 4. Grafana et Prefect (1 min 15)
-Montrer dans Grafana les requêtes de l'étape 1, puis lancer le flow :
+Montrer dans Grafana les requêtes de l'étape 1, puis ouvrir dans Prefect le flow lancé avant la démo. Commande :
 ```bash
 export PREFECT_API_URL=http://127.0.0.1:4200/api
 .venv-prefect/bin/python -m flows.retraining --no-mlflow \
