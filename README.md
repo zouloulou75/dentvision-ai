@@ -27,9 +27,8 @@ DentVision AI combine :
 
 | Statut | Composants |
 |---|---|
-| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; monitoring de l'API (Prometheus et Grafana), testé en local ; détection de dérive des données (KS, Chi², PSI) avec rapport HTML ; réentraînement du modèle tabulaire par Prefect en cas de dérive, avec contrôle qualité, testé en local ; déploiement Blue/Green du modèle tabulaire avec retour arrière, testé en local ; prédictions par lot ; règle de promotion du champion tabulaire dans MLflow, avec approbation humaine ; tests automatisés |
-| **Préparé** (codé et testé, pas encore exécuté en réel) | pipeline DVC ; déploiement de l'API ; CI GitHub Actions |
-| **Planifié** | plateforme web 3D |
+| **Réalisé** | audit du dataset DENTEX ; nettoyage ; conversion des annotations au format YOLO ; partitionnement Train / Dev sans fuite ; table tabulaire (3 521 lignes) ; ML tabulaire comparé (régression logistique, Random Forest) et servi par l'API comme modèle candidat ; YOLO11 n / s / m entraînés, suivis dans MLflow (DagsHub) et servis par `/detect` ; image Docker de l'API avec YOLO (CPU), testée en local ; monitoring de l'API (Prometheus et Grafana), testé en local ; détection de dérive des données (KS, Chi², PSI) avec rapport HTML ; réentraînement du modèle tabulaire par Prefect en cas de dérive, avec contrôle qualité, testé en local ; déploiement Blue/Green du modèle tabulaire avec retour arrière, testé en local ; prédictions par lot ; numérotation automatique des dents (YOLO11s, 32 classes FDI) ; page web (radiographie annotée, second avis, dentition 3D générique, synthèse imprimable), testée en local ; champions tabulaire et YOLO dans MLflow, promus après approbation humaine ; tests automatisés et CI GitHub Actions ; pipeline DVC des données, partagé sur DagsHub |
+| **Préparé** (codé et testé, pas encore exécuté en réel) | rapport CML sur les pull requests ; déploiement de l'API sur un serveur |
 
 **Aucun modèle n'est validé cliniquement** : les modèles servis sont des candidats, pour la recherche uniquement. Ils ne sont pas dans Git : l'équipe les récupère avec `dvc pull` ([commandes](#obtenir-les-données)). Sans eux, `/predict` et `/detect` renvoient volontairement HTTP 503 plutôt qu'un faux résultat.
 
@@ -87,7 +86,7 @@ dvc remote modify origin --local password <jeton DagsHub>
 dvc pull materialize          # dataset YOLO complet : 537 Train / 140 Dev (~2,8 Go)
 dvc pull materialize_smoke    # sous-ensemble du test technique (~94 Mo)
 dvc pull tabular_features     # table du volet tabulaire (~1 Mo, aucune image)
-dvc pull models/tabular/model.joblib models/yolo/best.pt    # les deux modèles servis par l'API (~19 Mo)
+dvc pull models/tabular/model.joblib models/yolo/best.pt models/yolo_teeth/best.pt    # les trois modèles servis par l'API (~38 Mo)
 ```
 
 **Option 2 — depuis la source officielle**, pour tout régénérer soi-même :
@@ -154,7 +153,7 @@ python -m src.models.compare_tabular --mlflow             # compare et garde le 
 python -m src.models.tabular_baseline --dentex --mlflow   # régression logistique seule (remplace ce modèle)
 
 # API
-uvicorn src.api.main:app --reload               # /health, /predict, /predict/batch, /detect
+uvicorn src.api.main:app --reload               # page web : http://localhost:8000/ ; /predict, /detect, /second-opinion : /docs
 docker build -t dentvision-api . && docker run -p 8000:8000 -v "$PWD/models:/app/models:ro" dentvision-api
 
 # API + monitoring (après docker build) : tableau de bord sur http://localhost:3000
