@@ -52,3 +52,8 @@ __pycache__/
 coverage.xml
 htmlcov/
 .ipynb_checkpoints/
+
+# --- CI report files ---
+/junit.xml
+/coverage.json
+/report.md
