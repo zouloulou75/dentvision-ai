@@ -168,6 +168,9 @@ python -m flows.retraining --images <dossier>
 
 # Déploiement Blue/Green (après docker compose up -d) : docs/09
 python -m src.deployment.blue_green status
+
+# Mise en ligne sur un serveur (HTTPS, mot de passe) : docs/16
+infra/server/deploy.sh <nom de domaine>
 ```
 
 Configurations : `configs/dataset.yaml`, `configs/yolo_baseline.yaml` (augmentations réalistes uniquement : aucun retournement, mosaic ni mixup) et `configs/yolo_experiments.yaml`. Les étapes DVC sont décrites dans `dvc.yaml`.
@@ -175,8 +178,8 @@ Configurations : `configs/dataset.yaml`, `configs/yolo_baseline.yaml` (augmentat
 ## Qualité
 
 ```bash
-pytest                                     # 156 tests réussis ; 9 tests d'intégration à part (-m integration)
-pytest --cov=src                           # 98,44 % de couverture
+pytest                                     # 9 tests d'intégration à part (-m integration)
+pytest --cov=src                           # couverture ; 75 % au moins dans la CI
 black --check src tests && flake8 src tests --max-line-length=88 --extend-ignore=E203,W503
 ```
 
@@ -223,7 +226,9 @@ Les deux volets (Deep Learning et Machine Learning tabulaire) sont menés par le
 [GPU distant](docs/11-REMOTE-GPU-TRAINING.md) ·
 [Volet tabulaire](docs/12-TABULAR-DATASET-FEASIBILITY.md) ·
 [Audit technique](docs/13-AUDIT-TECHNIQUE.md) ·
-[Licences](docs/14-LICENCES.md)
+[Licences](docs/14-LICENCES.md) ·
+[Démonstration](docs/15-DEMO.md) ·
+[Mise en ligne](docs/16-DEPLOIEMENT.md)
 
 ## Licences et citation
 
