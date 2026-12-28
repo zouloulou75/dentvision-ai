@@ -67,7 +67,10 @@ async function detect() {
     const known = new Map(findings.map((f) => [key(f), f]));
     findings = result.detections.map((d) => known.get(key(d)) || { ...d, auto: !!d.tooth, opinion: null, review: null });
     if (!findings.includes(selected)) selected = findings[0] || null;
-    $('message').textContent = findings.length ? '' : 'Aucune détection à ce niveau de confiance.';
+    $('warning').hidden = !result.unusual_image;
+    const hidden = result.hidden_outside_teeth;
+    $('message').textContent = (findings.length ? '' : 'Aucune détection à ce niveau de confiance. ')
+      + (hidden ? `${hidden} détection${hidden > 1 ? 's' : ''} hors des dents masquée${hidden > 1 ? 's' : ''}.` : '');
   } catch (error) {
     if (id !== detectId) return;
     findings = []; selected = null;
@@ -88,6 +91,7 @@ function open(newFile) {
     return;
   }
   file = newFile; findings = []; selected = null;
+  $('warning').hidden = true;
   if (imageUrl) URL.revokeObjectURL(imageUrl);
   imageUrl = URL.createObjectURL(file);
   $('image').src = imageUrl;
@@ -116,6 +120,7 @@ async function askOpinion(finding) {
   }
   if (finding.tooth !== tooth) return; // the user chose another tooth meanwhile
   finding.opinion = opinion;
+  renderList();
   renderDetail();
 }
 
@@ -129,6 +134,10 @@ function boxNode(tag, finding, index) {
   return node;
 }
 
+// The second model names another anomaly: the page then gives both names, not one.
+const disagrees = (f) => !!f.opinion?.prediction && f.opinion.prediction !== f.diagnosis;
+const nameOf = (f) => classOf(f.diagnosis).fr + (disagrees(f) ? ` ou ${classOf(f.opinion.prediction).fr.toLowerCase()}` : '');
+
 function select(finding) { selected = finding; render(); }
 
 function renderList() {
@@ -136,16 +145,16 @@ function renderList() {
   $('boxes').replaceChildren(...findings.map((f, i) => {
     const node = boxNode('button', f, i);
     node.dataset.finding = `box-${i}`;
-    node.setAttribute('aria-label', `Détection ${i + 1} : ${classOf(f.diagnosis).fr}`);
+    node.setAttribute('aria-label', `Détection ${i + 1} : ${nameOf(f)}`);
     node.setAttribute('aria-pressed', f === selected);
     node.onclick = () => select(f);
     return node;
   }));
   $('list').replaceChildren(...findings.map((f, i) => {
     const item = element('li'), button = element('button', '', f.review === 'rejected' ? 'rejected' : '');
-    const name = element('span', classOf(f.diagnosis).fr + (f.tooth ? `, dent ${f.tooth}` : ''), 'name dot');
+    const name = element('span', nameOf(f) + (f.tooth ? `, dent ${f.tooth}` : ''), 'name dot');
     name.style.setProperty('--c', classOf(f.diagnosis).color);
-    const review = { accepted: 'confirmée', rejected: 'écartée' }[f.review] || '';
+    const review = { accepted: 'confirmée', rejected: 'écartée' }[f.review] || (disagrees(f) ? 'à vérifier' : '');
     button.append(element('span', String(i + 1), 'num'), name, element('span', review, 'muted'), element('span', number(f.confidence), 'score'));
     button.dataset.finding = `item-${i}`;
     button.setAttribute('aria-pressed', f === selected);
@@ -173,7 +182,7 @@ function renderDetail() {
   if (!selected) return;
   const { diagnosis, confidence, tooth, opinion, review } = selected;
   drawZoom(selected);
-  $('diagnosis').textContent = `${classOf(diagnosis).fr} · confiance ${number(confidence)}`;
+  $('diagnosis').textContent = disagrees(selected) ? `À vérifier : ${nameOf(selected).toLowerCase()}` : `${classOf(diagnosis).fr} · confiance ${number(confidence)}`;
   $('tooth').textContent = tooth ? toothName(tooth) + (selected.auto ? ' (numéro trouvé automatiquement, à vérifier)' : '') : 'Dent non trouvée : indiquez-la dans le schéma';
   $('accept').setAttribute('aria-pressed', review === 'accepted');
   $('reject').setAttribute('aria-pressed', review === 'rejected');
@@ -194,7 +203,7 @@ function renderDetail() {
       host.append(row);
     }
     const same = opinion.prediction === diagnosis;
-    let verdict = same ? 'Les deux modèles donnent le même avis.' : `Avis différents : ${classOf(diagnosis).fr.toLowerCase()} pour la détection, ${classOf(opinion.prediction).fr.toLowerCase()} pour le second avis.`;
+    let verdict = same ? 'Les deux modèles donnent le même avis.' : `Avis différents : ${classOf(diagnosis).fr.toLowerCase()} pour la détection, ${classOf(opinion.prediction).fr.toLowerCase()} pour le second avis. Sur nos données de test interne, dans ce cas, la détection est juste 53 fois sur 100 et le second avis 14 fois.`;
     if (opinion.prediction === 'Periapical Lesion') verdict += ' Pour cette réponse, le second modèle se trompe souvent : 18 % de précision sur nos données de test interne.';
     host.append(element('p', verdict, 'verdict'));
   }
@@ -243,13 +252,14 @@ function buildReport() {
   head.append(...['N°', 'Détection', 'Confiance', 'Dent', 'Second avis', 'Avis du lecteur'].map((t) => element('th', t)));
   table.append(head, ...findings.map((f, i) => {
     const row = element('tr'), opinion = f.opinion && f.opinion.prediction;
-    row.append(...[i + 1, classOf(f.diagnosis).fr, number(f.confidence), f.tooth ? `${f.tooth}${f.auto ? ' (auto)' : ''}` : 'non indiquée',
+    row.append(...[i + 1, nameOf(f), number(f.confidence), f.tooth ? `${f.tooth}${f.auto ? ' (auto)' : ''}` : 'non indiquée',
       opinion ? `${classOf(opinion).fr} (${number(f.opinion.probabilities[opinion])})` : 'non demandé',
       { accepted: 'confirmée', rejected: 'écartée' }[f.review] || 'à relire'].map((t) => element('td', String(t))));
     return row;
   }));
   $('report').replaceChildren(element('h1', 'DentVision AI : synthèse de lecture'),
-    element('p', `Le ${new Date().toLocaleString('fr-FR')}, confiance minimale ${number(Number($('threshold').value))}`), pano, table,
+    element('p', `Le ${new Date().toLocaleString('fr-FR')}, confiance minimale ${number(Number($('threshold').value))}`),
+    ...($('warning').hidden ? [] : [element('p', $('warning').textContent)]), pano, table,
     element('p', 'Prototype de recherche, pas un dispositif médical. Une absence de détection ne signifie pas que les dents sont saines.'));
 }
 

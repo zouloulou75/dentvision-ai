@@ -93,6 +93,15 @@ def overlap(a: dict[str, float], b: dict[str, float]) -> float:
     return shared / total if total else 0.0
 
 
+def on_teeth(
+    detections: list[dict[str, Any]], teeth: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Drop anomalies that touch no tooth; keep all when no tooth was found."""
+    if not teeth:
+        return detections
+    return [d for d in detections if any(overlap(d["box"], t["box"]) for t in teeth)]
+
+
 def number_teeth(
     detections: list[dict[str, Any]], teeth: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:

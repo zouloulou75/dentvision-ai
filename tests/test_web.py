@@ -40,7 +40,9 @@ def test_home_leads_to_the_page(client):
     assert page.url.path == "/app/"
     assert "pas un dispositif médical" in page.text
     for name in ("app.js", "style.css", "dentition.js", "mark.png"):
-        assert client.get(f"/app/{name}").status_code == 200
+        file = client.get(f"/app/{name}")
+        assert file.status_code == 200
+        assert file.headers["cache-control"] == "no-cache"
 
 
 def test_opinion_uses_the_training_measurements(client):

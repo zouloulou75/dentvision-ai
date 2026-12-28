@@ -20,6 +20,7 @@
 <p class="notice">Prototype de recherche, pas un dispositif médical. Une absence de détection ne signifie pas que les dents sont saines.</p>
 
 <main>
+<div class="column">
   <section class="panel radio" aria-labelledby="t-radio">
     <div class="head">
       <h1 id="t-radio">Radiographie</h1>
@@ -28,24 +29,11 @@
         <input type="range" id="threshold" min="0.05" max="0.9" step="0.05" value="0.25"><output id="threshold-value">0,25</output>
       </label>
     </div>
+    <p class="warning" id="warning" role="alert" hidden>Cette image n’a pas les proportions des radiographies d’apprentissage : les résultats peuvent être faux, même avec une confiance élevée.</p>
     <div class="stage" id="stage">
       <button class="drop" id="drop"><strong>Déposer une radiographie panoramique</strong><span>ou cliquer pour choisir un fichier PNG ou JPEG, 20 Mo au plus</span></button>
       <div class="pano" id="pano" hidden><img id="image" alt="Radiographie importée"><div id="boxes"></div></div>
     </div>
-  </section>
-
-  <section class="panel teeth" aria-labelledby="t-teeth">
-    <div class="head"><h2 id="t-teeth">Dentition 3D</h2><p class="muted">modèle générique, pas celui du patient</p></div>
-    <canvas id="gl" aria-hidden="true"></canvas>
-    <p class="muted hint" id="hint-3d">Glisser pour pivoter. Numéro faux ? Cliquez sur la bonne dent.</p>
-    <div class="sides"><span>Droite du patient</span><span>Gauche du patient</span></div>
-    <div id="chart" role="group" aria-label="Choix de la dent, numérotation FDI"></div>
-    <ul class="legend" id="legend"></ul>
-  </section>
-
-  <section class="panel list" aria-labelledby="t-list">
-    <div class="head"><h2 id="t-list">Détections</h2><p class="muted" id="count"></p></div>
-    <ol id="list"></ol>
   </section>
 
   <section class="panel detail" aria-labelledby="t-detail">
@@ -68,6 +56,22 @@
       </div>
     </div>
   </section>
+</div>
+<div class="column">
+  <section class="panel teeth" aria-labelledby="t-teeth">
+    <div class="head"><h2 id="t-teeth">Dentition 3D</h2><p class="muted">modèle générique, pas celui du patient</p></div>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <p class="muted hint" id="hint-3d">Glisser pour pivoter. Numéro faux ? Cliquez sur la bonne dent.</p>
+    <div class="sides"><span>Droite du patient</span><span>Gauche du patient</span></div>
+    <div id="chart" role="group" aria-label="Choix de la dent, numérotation FDI"></div>
+    <ul class="legend" id="legend"></ul>
+  </section>
+
+  <section class="panel list" aria-labelledby="t-list">
+    <div class="head"><h2 id="t-list">Détections</h2><p class="muted" id="count"></p></div>
+    <ol id="list"></ol>
+  </section>
+</div>
 </main>
 <section id="report" aria-hidden="true"></section>
 <script src="dentition.js"></script>

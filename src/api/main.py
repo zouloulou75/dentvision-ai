@@ -40,6 +40,7 @@ from src.api.detector import (
     TOOTH_CONFIDENCE,
     load_detector,
     number_teeth,
+    on_teeth,
     read_radiograph,
 )
 from src.data.tabular_features import image_rows
@@ -47,6 +48,7 @@ from src.monitoring import metrics
 
 DEFAULT_MODEL = "models/tabular/model.joblib"
 MAX_BATCH = 1000
+TRAIN_PROPORTIONS = (1.60, 2.33)  # width / height, range of the 537 Train images
 DISCLAIMER = (
     "Research output, not a medical device: candidate model without clinical "
     "validation. It cannot answer that a tooth is healthy."
@@ -99,10 +101,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
+class WebPage(StaticFiles):
+    """Static files that browsers must revalidate, so an update shows at once."""
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 app = FastAPI(title="DentVision AI", version="0.1.0", lifespan=lifespan)
 app.middleware("http")(metrics.measure_request)
 app.mount(
-    "/app", StaticFiles(directory=Path(__file__).parent / "web", html=True), name="web"
+    "/app", WebPage(directory=Path(__file__).parent / "web", html=True), name="web"
 )
 app.state.model = None
 app.state.detector = None
@@ -150,6 +161,8 @@ class DetectionResponse(BaseModel):
     image_width: int
     image_height: int
     detections: list[Detection]
+    hidden_outside_teeth: int = Field(0, description="Anomalies touching no tooth")
+    unusual_image: bool = Field(description="Proportions never seen in training")
     status: str = "candidate"
     disclaimer: str = DETECT_DISCLAIMER
 
@@ -279,14 +292,18 @@ def detect(
         )
     image = uploaded_radiograph(file)
     detections = detector.detect(image, min_confidence)
-    metrics.record_detections(detections)
+    found = len(detections)
     if detections and app.state.teeth:
         teeth = app.state.teeth.detect(image, TOOTH_CONFIDENCE)
-        detections = number_teeth(detections, teeth)
+        detections = number_teeth(on_teeth(detections, teeth), teeth)
+    metrics.record_detections(detections)
+    low, high = TRAIN_PROPORTIONS
     return DetectionResponse(
         image_width=image.width,
         image_height=image.height,
         detections=detections,
+        hidden_outside_teeth=found - len(detections),
+        unusual_image=not low <= image.width / image.height <= high,
     )
 
 
