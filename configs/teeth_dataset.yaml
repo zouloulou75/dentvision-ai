@@ -1,0 +1,23 @@
+# Tooth numbering dataset (read by src/data/teeth_dataset.py and, on the GPU host, by
+# src/models/train_yolo.py). Every tooth of a radiograph is annotated, healthy or not.
+# YOLO classes are the 32 permanent teeth, FDI numbers.
+
+classes: ["11", "12", "13", "14", "15", "16", "17", "18",
+          "21", "22", "23", "24", "25", "26", "27", "28",
+          "31", "32", "33", "34", "35", "36", "37", "38",
+          "41", "42", "43", "44", "45", "46", "47", "48"]
+
+training:
+  archive: data/raw/dentex/training_data.zip
+  images_prefix: training_data/quadrant_enumeration/xrays/
+  annotations_member: training_data/quadrant_enumeration/train_quadrant_enumeration.json
+
+# leakage references, duplicate threshold and the Dev partition come from this file
+detection_config: configs/dataset.yaml
+
+images:  # smaller copies: training runs at 1024 px, the originals weigh about 4 MB each
+  max_side: 1280
+  jpeg_quality: 95
+
+split:
+  output_dir: data/processed/teeth_dataset

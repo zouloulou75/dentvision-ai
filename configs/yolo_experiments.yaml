@@ -33,3 +33,17 @@ experiments:
       min_gpu_memory_gb: 15  # refused below this, rather than crashing mid-run
     train:
       batch: 8
+
+  yolo11s-teeth-1024:
+    role: finds and numbers the teeth (32 FDI classes), separate from the anomaly detector
+    experiment_name: DentVision-AI-YOLO-Teeth
+    model: yolo11s.pt
+    dataset_config: configs/teeth_dataset.yaml
+    dataset_dir: data/processed/teeth_dataset
+    train:
+      imgsz: 1024
+      batch: 8
+    smoke:
+      dataset_dir: data/processed/teeth_dataset
+    mlflow:
+      registered_model_name: dentvision-tooth-detector
