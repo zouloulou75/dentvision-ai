@@ -18,8 +18,8 @@
 
 ## 4. CI/CD — 4 pts
 - [x] Tests unitaires, schémas, inférence ; couverture >75 % : [tests/](../tests), seuil imposé par la CI
-- [ ] GitHub Actions lint + tests ; rapport CML sur PR
-  - Lint et tests en place ; rapport codé ([cml_report.py](../scripts/cml_report.py)), à cocher après le premier commentaire sur une PR.
+- [x] GitHub Actions lint + tests ; rapport CML sur PR
+  - Lint et tests en place ; rapport CML ([cml_report.py](../scripts/cml_report.py)) publié en commentaire, première fois sur la [PR 19](https://github.com/zouloulou75/dentvision-ai/pull/19).
 
 ## 5. Orchestration et déploiement — 3 pts
 - [x] Prefect 3.x : flow, tasks, retries, work pool, CRON : [retraining.py](../flows/retraining.py), [prefect.yaml](../prefect.yaml)

@@ -36,7 +36,7 @@ T1, T2 et T6 peuvent démarrer tout de suite, en parallèle.
 - [ ] T1 : Faire valider par l'enseignant D020, l'objectif YOLO, les variables de dérive et D019
 
 ### Phase 1 — Combler les manques (en parallèle de T1)
-- [ ] T2 : Rapport CML en commentaire de chaque PR (codé le 28/12, à confirmer sur une PR)
+- [x] T2 : Rapport CML en commentaire de chaque PR (confirmé sur la PR 19)
 - [ ] T6 : Mettre à jour `docs/05`, `docs/09` et `docs/03` (`docs/05` et `docs/09` faits le 28/12 ; `docs/03` attend les dates)
 
 ### Checkpoint A
