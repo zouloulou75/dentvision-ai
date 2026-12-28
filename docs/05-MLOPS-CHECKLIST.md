@@ -20,7 +20,7 @@
 - [x] Tests unitaires, schémas, inférence ; couverture >75 % : [tests/](../tests), seuil imposé par la CI
 - [x] GitHub Actions lint + tests ; rapport CML sur PR
   - Lint et tests en place ; rapport CML ([cml_report.py](../scripts/cml_report.py)) publié en commentaire, première fois sur la [PR 19](https://github.com/zouloulou75/dentvision-ai/pull/19).
-  - En plus du critère : à chaque fusion dans `main`, image Docker publiée puis mise en ligne ([deploy.yml](../.github/workflows/deploy.yml), [docs/16](16-DEPLOIEMENT.md)). Testé en local, pas encore exécuté sur le serveur.
+  - En plus du critère : à chaque fusion dans `main`, image Docker publiée puis mise en ligne ([deploy.yml](../.github/workflows/deploy.yml), [docs/16](16-DEPLOIEMENT.md)). En service depuis le 28/12/2026 : première mise en ligne et retour arrière sans coupure (219 visites sur 219 réussies).
 
 ## 5. Orchestration et déploiement — 3 pts
 - [x] Prefect 3.x : flow, tasks, retries, work pool, CRON : [retraining.py](../flows/retraining.py), [prefect.yaml](../prefect.yaml)

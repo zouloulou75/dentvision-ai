@@ -1,29 +1,15 @@
-@font-face{font-family:Manrope;src:url("fonts/Manrope-Bold.ttf");font-weight:700}
-@font-face{font-family:Inter;src:url("fonts/Inter-Regular.ttf");font-weight:400}
-@font-face{font-family:Inter;src:url("fonts/Inter-SemiBold.ttf");font-weight:600}
-:root{--bg:#07161d;--panel:#0e2733;--raised:#123241;--line:#27505f;--text:#e9f2f5;--sub:#a9c3cc;--teal:#087f8c;--mint:#b8e4d4;--ink:#06141a}
-*{box-sizing:border-box;margin:0;padding:0}
-[hidden]{display:none!important}
+/* Dentist page (index.html), after base.css */
 body{background:var(--bg);color:var(--text);font:400 15px/1.45 Inter,sans-serif;min-height:100vh}
-h1,h2,h3{font-family:Manrope,sans-serif;font-weight:700;font-size:17px;line-height:1.25}
+h1,h2,h3{font-size:17px;line-height:1.25}
 h3{font-size:15px}
-ul,ol{list-style:none}
 .muted{color:var(--sub);font-size:13.5px}
-button{font:600 14px Inter,sans-serif;color:var(--text);background:transparent;border:1px solid var(--line);border-radius:9px;min-height:40px;padding:0 15px;cursor:pointer}
-button:hover:not(:disabled){background:var(--raised)}
-button:disabled{opacity:.45;cursor:default}
-button.primary{background:var(--teal);border-color:var(--teal);color:#fff}
-button.primary:hover{background:#0a6e79}
-:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
 
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:12px 20px;border-bottom:1px solid #1d404e}
-.brand{display:flex;align-items:center;gap:10px;font-family:Manrope,sans-serif;font-size:19px}
-.brand span{color:var(--mint)}
 .status{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13.5px;color:var(--sub)}
-.status li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--mint)}
-.status li.off::before{background:transparent;border:2px solid #ef6f4e}
+.status li::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;border:2px solid #ef6f4e}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-left:auto}
 .notice{padding:8px 20px;background:var(--raised);font-size:13.5px}
+.credits{padding:0 20px 24px;font-size:13px;color:var(--sub);text-align:center}
+.credits a{color:inherit}
 
 main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(340px,1fr);gap:14px;padding:14px 20px 24px;max-width:1800px;margin:auto;align-items:start}
 .panel{background:var(--panel);border:1px solid #1d404e;border-radius:14px;padding:14px 16px;min-width:0}

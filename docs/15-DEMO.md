@@ -38,15 +38,15 @@ python -m src.deployment.blue_green status      # blue et green doivent répondr
 
 Si le port 3000 est déjà pris, lancer `export GRAFANA_PORT=3001` avant `docker compose up -d` et ouvrir http://localhost:3001.
 
-Ouvrir dans le navigateur : http://localhost:8000 (page web), http://localhost:3000 (Grafana), http://127.0.0.1:4200 (Prefect) et l'onglet *Models* de DagsHub.
+Ouvrir dans le navigateur : http://localhost:8000 (site), http://localhost:8000/app/ (espace dentiste), http://localhost:3000 (Grafana), http://127.0.0.1:4200 (Prefect) et l'onglet *Models* de DagsHub.
 
-Importer une radiographie dans la page web : le premier appel est lent (environ 9 s), les suivants non.
+Importer une radiographie dans l'espace dentiste : le premier appel est lent (environ 9 s), les suivants non.
 
 Lancer aussi une première fois la commande de l'étape 4 : elle dure environ 1 min 20, donc son résultat doit déjà être visible dans Prefect pendant la démo.
 
 ## Déroulé
-### 1. La page web (1 min)
-Dans http://localhost:8000, importer `data/processed/yolo_dataset/images/dev/train_103.png` : trois dents incluses, numérotées 38, 28 et 18 automatiquement, avec le second avis. Confirmer la première. Dire que le numéro est une proposition à vérifier (juste 9 fois sur 10 sur Dev). L'API elle-même est visible dans http://localhost:8000/docs.
+### 1. Le site (1 min)
+Montrer l'accueil (http://localhost:8000), puis ouvrir l'espace dentiste et importer `data/processed/yolo_dataset/images/dev/train_103.png` : trois dents incluses, numérotées 38, 28 et 18 automatiquement, avec le second avis. Confirmer la première. Dire que le numéro est une proposition à vérifier (juste 9 fois sur 10 sur Dev). L'API elle-même est visible dans http://localhost:8000/docs.
 
 Pour montrer les limites (facultatif) : importer une radiographie d'une autre source, aux proportions inhabituelles. La page avertit que les résultats peuvent être faux. Dire que le modèle a appris sur un seul jeu de données, et que le système le signale au lieu de le cacher.
 

@@ -3,13 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DentVision AI</title>
+<title>Espace dentiste · DentVision AI</title>
+<meta name="description" content="Importez une radiographie panoramique : DentVision AI encadre les anomalies, propose le numéro de chaque dent et un second avis.">
 <link rel="icon" href="mark.png">
+<link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="mark.png" alt="" width="34" height="34"><b>DentVision <span>AI</span></b></div>
+  <a class="brand" href="/"><img src="mark.png" alt="" width="34" height="34"><b>DentVision <span>AI</span></b></a>
+  <nav class="pages" aria-label="Pages du site"><a href="/">Accueil</a><a href="/projet">Le projet</a><a href="/app/" aria-current="page">Espace dentiste</a></nav>
   <ul class="status" id="status" aria-label="État des modèles"></ul>
   <div class="actions">
     <button id="print" disabled>Imprimer la synthèse</button>
@@ -17,7 +20,7 @@
     <input type="file" id="file" accept="image/png,image/jpeg" hidden>
   </div>
 </header>
-<p class="notice">Prototype de recherche, pas un dispositif médical. Une absence de détection ne signifie pas que les dents sont saines.</p>
+<p class="notice">Prototype de recherche, pas un dispositif médical. Une absence de détection ne signifie pas que les dents sont saines. <b>N’importez que des radiographies sans nom de patient</b>&nbsp;: elles sont analysées puis effacées.</p>
 
 <main>
 <div class="column">
@@ -73,6 +76,7 @@
   </section>
 </div>
 </main>
+<footer class="credits"><a href="https://github.com/zouloulou75/dentvision-ai">Code source</a> (AGPL-3.0) · Données d’apprentissage&nbsp;: DENTEX (Hamamci et al., 2023), CC BY-NC-SA 4.0 · Détection&nbsp;: Ultralytics YOLO11, AGPL-3.0</footer>
 <section id="report" aria-hidden="true"></section>
 <script src="dentition.js"></script>
 <script src="app.js"></script>
