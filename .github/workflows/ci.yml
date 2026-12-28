@@ -5,12 +5,35 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write  # CML comment
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2  # HEAD^1 is the target branch of a pull request
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: pip install -e '.[dev,serving]'
       - run: black --check src tests flows
       - run: flake8 src tests flows --max-line-length=88 --extend-ignore=E203,W503
-      - run: pytest --cov=src --cov-report=term-missing --cov-fail-under=75
+      - run: >-
+          pytest --cov=src --cov-report=term-missing --cov-report=json
+          --cov-fail-under=75 --junitxml=junit.xml
+      # Posted even when a check fails; a fork has no right to comment
+      - uses: iterative/setup-cml@v2
+        if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+        with:
+          version: '0.20.6'
+          vega: false
+      - name: CML report
+        if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        # --publish=false: never upload a file to the CML image server
+        run: |
+          python scripts/cml_report.py --base-ref HEAD^1 --output report.md
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          cml comment update --target="pr/$PR" --publish=false report.md
