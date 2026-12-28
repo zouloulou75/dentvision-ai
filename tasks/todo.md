@@ -31,9 +31,9 @@ en commentaire de chaque PR le résultat des tests, la couverture et les métriq
 dans le rapport : le jeton GitHub fourni par Actions suffit.
 
 **Critères d'acceptation.**
-- [ ] Chaque PR reçoit un commentaire CML automatique (tests réussis/échoués, couverture totale)
-- [ ] Le commentaire est mis à jour, sans s'accumuler, quand on pousse un nouveau commit
-- [ ] La CI actuelle (black, flake8, pytest, couverture ≥ 75 %) reste inchangée et verte
+- [x] Chaque PR reçoit un commentaire CML automatique (tests réussis/échoués, couverture totale)
+- [x] Le commentaire est mis à jour, sans s'accumuler, quand on pousse un nouveau commit
+- [x] La CI actuelle (black, flake8, pytest, couverture ≥ 75 %) reste inchangée et verte
 
 **Vérification.** Ouvrir une PR de test et voir le commentaire apparaître.
 **Dépendances.** Aucune. **Fichiers.** `.github/workflows/ci.yml` (droit `pull-requests: write`). **Taille.** S.
@@ -105,8 +105,8 @@ entièrement décochée, et `docs/09` dit encore qu'aucun pipeline DVC/MLflow/Pr
 ---
 
 ## Checkpoint A
-- [ ] CI verte et commentaire CML visible sur une PR
-- [ ] Décisions de T1 consignées dans `docs/08`
+- [x] CI verte et commentaire CML visible sur une PR
+- [x] Décisions de T1 consignées dans `docs/08`
 
 ## Checkpoint B
 - [x] Champions posés ou absence justifiée
