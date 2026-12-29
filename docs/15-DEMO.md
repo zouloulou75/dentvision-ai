@@ -16,7 +16,8 @@ Il faut au moins 8 Go libres sur le disque de Docker pour construire l'image, pl
 
 ```bash
 source .venv/bin/activate
-dvc pull models/tabular/model.joblib models/yolo/best.pt models/yolo_teeth/best.pt tabular_features materialize
+dvc pull models/tabular/model.joblib models/yolo/best.pt models/yolo_teeth/best.pt
+dvc pull tabular_features materialize     # commande séparée : ensemble, DVC oublie les modèles
 mkdir -p models/deployment/proxy          # sinon Docker crée ce dossier en root
 docker build -t dentvision-api .
 docker compose up -d
