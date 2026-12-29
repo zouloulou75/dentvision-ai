@@ -245,6 +245,35 @@ Controle des fausses alertes : sur 200 comparaisons entre radiographies de Train
 
 SciPy est utilise plutot qu'Evidently : les trois tests demandes tiennent en peu de code, sans 28 paquets supplementaires.
 
+## Radiographies inhabituelles : VAE (experimental)
+`src/models/vae.py` entraine un auto-encodeur variationnel sur les 537 radiographies Train (256 x 128 px, 32 variables latentes, processeur suffisant, environ 2 min). Il repere une image differente des donnees d'entrainement ; il ne detecte pas de maladie, et n'ameliore pas YOLO.
+
+```bash
+python -m src.models.vae train --mlflow
+python -m src.models.vae check --images <dossier>
+```
+
+Une image est signalee si l'erreur de reconstruction, la distance dans l'espace latent ou cinq statistiques simples (luminosite, contraste, ecart-type, entropie, nettete) depassent leur limite. Limites fixees sur 107 radiographies Train gardees a part, qui servent aussi a choisir l'epoque.
+
+Images signalees parmi les 140 de Dev, selon la modification :
+
+| Images | VAE seul | Statistiques seules | Ensemble |
+|---|---|---|---|
+| Dev sans modification (fausses alertes) | 9 % | 5 % | 10 % |
+| Assombrie de 40 % | 14 % | 100 % | 100 % |
+| Eclaircie de 50 % | 99 % | 100 % | 100 % |
+| Contraste reduit | 0 % | 100 % | 100 % |
+| Floue | 8 % | 84 % | 85 % |
+| Bruitee | 5 % | 100 % | 100 % |
+| En negatif | 100 % | 64 % | 100 % |
+| A l'envers | 99 % | 5 % | 99 % |
+| Recadree (60 % du centre) | 80 % | 87 % | 99 % |
+| Tournee de 15 degres | 100 % | 28 % | 100 % |
+
+**Lecture.** Les deux methodes se completent : les statistiques voient les changements d'exposition et de nettete, le VAE voit les changements de contenu. Le VAE seul ne suffirait pas.
+
+**Limites.** Modifications simulees seulement : aucune radiographie d'une autre source n'a ete testee. Le modele surapprend apres environ 18 epoques (537 images). Il n'est ni servi par l'API, ni partage par DVC, ni champion.
+
 ## Reentrainement avec Prefect
 `flows/retraining.py` enchaine : compter les radiographies de `data/incoming` -> controler la derive -> reentrainer le modele tabulaire (selection par validation croisee sur Train) -> comparer au modele actuel sur les memes lignes de Dev. La decision est ecrite dans `reports/retraining/decision.json`.
 
