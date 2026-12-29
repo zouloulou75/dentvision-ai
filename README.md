@@ -86,6 +86,7 @@ dvc pull materialize          # dataset YOLO complet : 537 Train / 140 Dev (~2,8
 dvc pull materialize_smoke    # sous-ensemble du test technique (~94 Mo)
 dvc pull tabular_features     # table du volet tabulaire (~1 Mo, aucune image)
 dvc pull models/tabular/model.joblib models/yolo/best.pt models/yolo_teeth/best.pt    # les trois modèles servis par l'API (~38 Mo)
+dvc pull models/vae/vae.pt    # facultatif : alerte « radiographie inhabituelle » (~8 Mo)
 ```
 
 **Option 2 — depuis la source officielle**, pour tout régénérer soi-même :

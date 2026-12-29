@@ -1,0 +1,5 @@
+outs:
+- md5: 52398283d18d9a3d4c8f67c205d6a9ae
+  size: 7830318
+  hash: md5
+  path: vae.pt

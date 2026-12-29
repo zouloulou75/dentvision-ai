@@ -44,6 +44,13 @@ def test_an_image_is_unusual_when_one_score_passes_its_limit():
     assert flags["distance"].tolist() == [False, False]
 
 
+def test_limits_keep_the_false_alarms_under_the_target():
+    rng = np.random.default_rng(0)
+    values = {name: rng.normal(size=200) for name in vae.SCORES}
+    limits = vae.set_limits(values, 0.05)
+    assert 0.02 < vae.unusual(values, limits)["any"].mean() <= 0.05
+
+
 def test_read_folder(folder, tmp_path):
     names, images, statistics = vae.read_folder(folder)
     assert names[0] == "00.png"
@@ -60,7 +67,7 @@ def test_train_save_and_check(folder, tmp_path, capsys):
     common = ["--images", str(folder), "--model", str(model)]
     assert vae.main(["train", "--epochs", "2", *common]) == 0
     detector = vae.load_detector(model)
-    assert set(detector["limits"]) == set(vae.LIMITS)
+    assert set(detector["limits"]) == set(vae.SCORES)
 
     _, images, statistics = vae.read_folder(folder)
     first, second = (
@@ -70,6 +77,9 @@ def test_train_save_and_check(folder, tmp_path, capsys):
     np.testing.assert_allclose(first["error"], second["error"])  # deterministic
 
     Image.fromarray(255 - np.asarray(radiograph(0))).save(folder / "negative.png")
+    assert "content" in vae.unusual_reasons(
+        detector, Image.open(folder / "negative.png").convert("RGB")
+    )
     capsys.readouterr()
     assert vae.main(["check", *common]) == 0
     assert "negative.png" in capsys.readouterr().out

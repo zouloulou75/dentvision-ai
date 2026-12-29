@@ -51,6 +51,7 @@ def weights(tmp_path, monkeypatch):
     monkeypatch.setenv("DENTVISION_YOLO_WEIGHTS", str(path))
     monkeypatch.setenv("DENTVISION_TABULAR_MODEL", str(tmp_path / "absent.joblib"))
     monkeypatch.setenv("DENTVISION_TEETH_WEIGHTS", str(tmp_path / "teeth.pt"))
+    monkeypatch.setenv("DENTVISION_VAE_WEIGHTS", str(tmp_path / "vae.pt"))
     return path
 
 
@@ -83,6 +84,35 @@ def test_detections_are_sorted_and_in_pixels(client, image_format):
 def test_proportions_never_seen_in_training_are_reported(client, size, unusual):
     body = post(client, encoded(size=size)).json()
     assert body["unusual_image"] is unusual
+
+
+def test_the_vae_is_optional_and_adds_its_reasons(client, monkeypatch):
+    # release.sh refuses a version whose /health says "not_available" for a model
+    # that the server must have: the VAE is not one of them
+    assert client.get("/health").json()["unusual_check"] == "proportions_only"
+    monkeypatch.setattr(main.app.state, "unusual", {"fake": True})
+    monkeypatch.setattr(main, "unusual_reasons", lambda d, image: ["content"])
+    assert client.get("/health").json()["unusual_check"] == "vae"
+    body = post(client, encoded(size=(40, 20))).json()
+    assert (body["unusual_image"], body["unusual_reasons"]) == (True, ["content"])
+    body = post(client, encoded(size=(40, 30))).json()
+    assert body["unusual_reasons"] == ["proportions", "content"]
+    assert len(body["detections"]) == 2  # a warning never hides a detection
+
+
+def test_the_vae_file_is_loaded(tmp_path, monkeypatch):
+    path = tmp_path / "vae.pt"
+    monkeypatch.setenv("DENTVISION_VAE_WEIGHTS", str(path))
+    assert detector.load_unusual_detector() is None
+    path.write_bytes(b"fake")
+    monkeypatch.setattr(detector.vae, "load_detector", lambda found: {"path": found})
+    assert detector.load_unusual_detector() == {"path": path}
+
+    def missing(found):
+        raise ModuleNotFoundError("torch")
+
+    monkeypatch.setattr(detector.vae, "load_detector", missing)
+    assert detector.load_unusual_detector() is None
 
 
 def test_confidence_threshold(client):

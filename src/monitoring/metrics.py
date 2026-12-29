@@ -42,7 +42,14 @@ CONFIDENCE = Histogram(
     "Confidence of the anomalies found by /detect",
     buckets=[i / 10 for i in range(1, 11)],
 )
+UNUSUAL = Counter(
+    "dentvision_unusual_images",
+    "Radiographs unlike the training ones, by reason",
+    ["reason"],
+)
 
+for _reason in ("proportions", "content", "exposure"):
+    UNUSUAL.labels(_reason)
 for _endpoint in ENDPOINTS:
     LATENCY.labels(_endpoint)
     for _status in STATUSES:
@@ -64,6 +71,11 @@ def record_detections(detections: list[dict[str, Any]]) -> None:
     for detection in detections:
         DETECTIONS.labels(detection["diagnosis"]).inc()
         CONFIDENCE.observe(detection["confidence"])
+
+
+def record_unusual(reasons: list[str]) -> None:
+    for reason in reasons:
+        UNUSUAL.labels(reason).inc()
 
 
 async def measure_request(

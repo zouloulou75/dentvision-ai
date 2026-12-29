@@ -14,7 +14,8 @@ The VAE misses changes of exposure and sharpness, which simple image statistics
 see; it sees changes of content, which they miss. An image is therefore unusual
 when any of the three scores passes its limit (``error``, ``distance``, and
 ``statistics``: the same distance on five image statistics). The limits come from
-Train images kept out of the training, never from Dev.
+Train images kept out of the training, never from Dev, so that the three scores
+together flag at most ``FALSE_ALARMS`` of them. The API uses it in ``/detect``.
 
 Examples::
 
@@ -41,8 +42,10 @@ LATENT = 32
 SIGMA = 0.1  # expected pixel error: balances reconstruction and regularisation
 EPOCHS = 25  # the loss on held-out images rises after about 18
 HELD_OUT = 0.2  # share of Train that sets the limits
-# Share of held-out images above each limit: about 5 % for the VAE, 5 % for the rest
-LIMITS = {"error": 0.975, "distance": 0.975, "statistics": 0.95}
+FALSE_ALARMS = 0.05  # largest share of held-out images flagged by any score
+SCORES = ("error", "distance", "statistics")
+# What the user is told; the first two scores come from the VAE
+REASONS = {"error": "content", "distance": "content", "statistics": "exposure"}
 SUFFIXES = {".png", ".jpg", ".jpeg"}
 TRAIN_IMAGES = Path("data/processed/yolo_dataset/images/train")
 MODEL = Path("models/vae/vae.pt")
@@ -220,6 +223,18 @@ def unusual(
     return {**flags, "any": np.any(list(flags.values()), axis=0)}
 
 
+def set_limits(
+    values: dict[str, np.ndarray], target: float = FALSE_ALARMS
+) -> dict[str, float]:
+    """Same quantile for each score, the lowest that flags at most ``target``."""
+    limits: dict[str, float] = {}
+    for share in np.linspace(target, 0, 51):  # 0: the maximum, which flags nothing
+        limits = {n: float(np.quantile(values[n], 1 - share)) for n in SCORES}
+        if unusual(values, limits)["any"].mean() <= target:
+            break
+    return limits
+
+
 def fit_detector(
     images: np.ndarray, stats: np.ndarray, epochs: int = EPOCHS, on_epoch: Any = None
 ) -> dict[str, Any]:
@@ -233,8 +248,20 @@ def fit_detector(
         "statistics": stats[fit],
     }
     values = scores(model, reference, images[held], stats[held])
-    limits = {n: float(np.quantile(values[n], q)) for n, q in LIMITS.items()}
+    limits = set_limits(values)
     return {"model": model, "reference": reference, "limits": limits, "best": best}
+
+
+def unusual_reasons(detector: dict[str, Any], image: Image.Image) -> list[str]:
+    """Why an image is unlike Train: ``content``, ``exposure``, both or nothing."""
+    values = scores(
+        detector["model"],
+        detector["reference"],
+        prepare(image)[None],
+        np.array([image_statistics(image)]),
+    )
+    flags = unusual(values, detector["limits"])
+    return sorted({REASONS[name] for name in SCORES if flags[name][0]})
 
 
 def save_detector(detector: dict[str, Any], path: Path) -> None:
@@ -285,7 +312,7 @@ def main(argv: list[str] | None = None) -> int:
         values = scores(detector["model"], detector["reference"], images, stats)
         flags = unusual(values, detector["limits"])
         for index in np.flatnonzero(flags["any"]):
-            reasons = [name for name in LIMITS if flags[name][index]]
+            reasons = [name for name in SCORES if flags[name][index]]
             print(f"{names[index]}: {', '.join(reasons)}")
         counts = {name: int(flag.sum()) for name, flag in flags.items()}
         print(f"unusual: {counts['any']} of {len(names)} {json.dumps(counts)}")

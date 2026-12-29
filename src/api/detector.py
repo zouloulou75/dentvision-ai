@@ -4,6 +4,8 @@ Weights are read from ``models/yolo/best.pt`` (``DENTVISION_YOLO_WEIGHTS``
 overrides the path, which must be trusted: loading weights can execute code).
 A second, optional detector numbers the teeth: ``models/yolo_teeth/best.pt``
 (``DENTVISION_TEETH_WEIGHTS``). Without it, detections have no tooth number.
+A third, optional model tells whether a radiograph looks like the training ones:
+``models/vae/vae.pt`` (``DENTVISION_VAE_WEIGHTS``, src/models/vae.py).
 Radiographs are decoded in memory and never written to disk.
 """
 
@@ -18,6 +20,7 @@ from typing import Any
 
 from PIL import Image, UnidentifiedImageError
 
+from src.models import vae
 from src.models.yolo_common import load_yolo_class
 
 DEFAULT_WEIGHTS = "models/yolo/best.pt"
@@ -131,3 +134,15 @@ def load_detector(
         logger.warning("%s found but not loaded: %s", path, error)
         return None
     return Detector(yolo_class(str(path)))
+
+
+def load_unusual_detector() -> dict[str, Any] | None:
+    """Load the VAE; None without its file or without PyTorch."""
+    path = Path(os.environ.get("DENTVISION_VAE_WEIGHTS") or vae.MODEL)
+    if not path.is_file():
+        return None
+    try:
+        return vae.load_detector(path)
+    except ModuleNotFoundError as error:
+        logger.warning("%s found but not loaded: %s", path, error)
+        return None
