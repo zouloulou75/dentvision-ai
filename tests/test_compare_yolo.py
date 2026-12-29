@@ -100,5 +100,7 @@ def test_notebook_calls_the_project_and_holds_no_secret():
     compile(code, "notebook", "exec")
     for required in ("--no-register", "--seed", "compare_yolo", "UserSecretsClient"):
         assert required in code
+    # DVC skips a model pulled together with a pipeline stage, without any error
+    assert '"--force", "models/yolo_teeth/best.pt"]' in code
     assert "benchmark" not in code  # the official validation was used once, for good
     assert all(not c.get("outputs") for c in notebook["cells"])
