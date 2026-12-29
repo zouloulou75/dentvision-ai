@@ -3,71 +3,123 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DentVision AI : un second regard sur la radiographie panoramique</title>
-<meta name="description" content="Un prototype de recherche qui repère quatre anomalies dentaires sur une radiographie panoramique, indique la dent et propose un second avis. Projet TEK-UP 2026.">
+<title>DentVision AI · De la radiographie à la mise en ligne</title>
+<meta name="description" content="Comment notre équipe TEK-UP a conçu et déployé un prototype d’analyse des radiographies dentaires.">
 <link rel="icon" href="/app/mark.png">
 <link rel="stylesheet" href="/app/base.css">
 <link rel="stylesheet" href="/app/site.css">
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="/"><img src="/app/mark.png" alt="" width="34" height="34"><b>DentVision <span>AI</span></b></a>
-  <nav class="pages" aria-label="Pages du site"><a href="/" aria-current="page">Accueil</a><a href="/projet">Le projet</a><a href="/app/">Espace dentiste</a></nav>
-</header>
-
-<main>
-<div class="hero">
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="masthead">
   <div class="wrap">
+    <a class="brand" href="/"><img src="/app/mark.png" alt="" width="37" height="37"><b>DentVision <span>AI</span></b></a>
+    <nav aria-label="Navigation principale">
+      <a href="/" aria-current="page">Accueil</a>
+      <a href="/projet">Parcours MLOps</a>
+      <a href="/projet#resultats">Résultats</a>
+      <a href="/#equipe">Équipe</a>
+    </nav>
+    <a class="access" href="/app/">Espace dentiste <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+<main id="contenu">
+  <section class="intro wrap">
     <div>
-      <h1>Un second regard sur la radiographie panoramique</h1>
-      <p class="lead">DentVision AI repère quatre anomalies dentaires, indique la dent concernée et propose un second avis. Le dernier mot reste au dentiste.</p>
-      <p class="actions"><a class="button primary" href="/app/">Importer une radiographie</a><a class="button" href="/projet">Découvrir le projet</a></p>
-      <p class="small">Ouvert à tous, sans compte. Prototype de recherche, pas un dispositif médical.</p>
+      <p class="eyebrow">Projet MLOps <span>/</span> TEK-UP 2026</p>
+      <h1>De la radiographie<br><em>à la mise en ligne.</em></h1>
+      <p class="lead">DentVision AI repère quatre types d’anomalies sur les panoramiques dentaires. Voici comment nous avons préparé les données, choisi les modèles et déployé l’application.</p>
+      <div class="actions">
+        <a class="cta" href="/projet">Explorer les 8 étapes <span aria-hidden="true">→</span></a>
+        <a class="repo" href="https://github.com/zouloulou75/dentvision-ai">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 3l-4 18"/></svg>
+          Voir le code
+        </a>
+      </div>
+    </div>
+    <div class="object"><img src="/app/plateforme.webp" width="1448" height="1086" alt="" fetchpriority="high"></div>
+  </section>
+
+  <section class="pipeline" aria-labelledby="titre-parcours">
+    <div class="wrap">
+      <div class="heading">
+        <h2 id="titre-parcours">Notre chaîne MLOps</h2>
+        <a class="link" href="/projet#reentrainement">Pourquoi un modèle a été refusé <span aria-hidden="true">↗</span></a>
+      </div>
+      <ol>
+        <li><a href="/projet#donnees">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3C7 3 4 4.4 4 6s3 3 8 3 8-1.4 8-3-3-3-8-3ZM4 6v12c0 1.6 3 3 8 3s8-1.4 8-3V6M4 12c0 1.6 3 3 8 3s8-1.4 8-3"/></svg>
+          <b>Données</b><small>DENTEX</small>
+        </a></li>
+        <li><a href="/projet#versions">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3a2.5 2.5 0 1 0 .01 0M6 16a2.5 2.5 0 1 0 .01 0M18 3a2.5 2.5 0 1 0 .01 0M6 8v8m12-8c0 6-12 2-12 8"/></svg>
+          <b>Versionnage</b><small>DVC · Git</small>
+        </a></li>
+        <li><a href="/projet#entrainement">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM9 9h6v6H9zm0-7v3m6-3v3m0 14v3m-6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>
+          <b>Entraînement</b><small>YOLO11 · MLflow</small>
+        </a></li>
+        <li><a href="/projet#validation">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-3M9 2h6v4H9zM8.5 13l2.5 2.5 5-5"/></svg>
+          <b>Validation</b><small>MLflow Registry</small>
+        </a></li>
+        <li><a href="/projet#integration">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 7l-5 5 5 5M17 7l5 5-5 5M14 3l-4 18"/></svg>
+          <b>API et tests</b><small>FastAPI · CI</small>
+        </a></li>
+        <li><a href="/projet#deploiement">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18a5 5 0 0 1-.5-10A7 7 0 0 1 19 10a4 4 0 0 1-.5 8M12 21V10m-4 4 4-4 4 4"/></svg>
+          <b>Déploiement</b><small>Docker · CD</small>
+        </a></li>
+        <li><a href="/projet#suivi">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
+          <b>Surveillance</b><small>Grafana</small>
+        </a></li>
+        <li><a href="/projet#reentrainement">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11a9 9 0 0 1 15.5-5L21 9m0-6v6h-6M21 13a9 9 0 0 1-15.5 5L3 15m0 6v-6h6"/></svg>
+          <b>Réentraînement</b><small>Prefect</small>
+        </a></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="demo wrap" aria-labelledby="titre-demo">
+    <div>
+      <p class="eyebrow">La démonstration</p>
+      <h2 id="titre-demo">Que voit le modèle&nbsp;?</h2>
+      <p>Un premier YOLO11 repère les zones suspectes. Un second identifie les dents. Une régression logistique donne un autre avis sur la zone sélectionnée.</p>
+      <p>Choisissez une anomalie pour la situer sur la dentition.</p>
+      <ul id="anomalies">
+        <li><button data-tooth="48" data-name="Impacted" style="--c:#4cc9f0"><b>Dent incluse</b><span>Dent restée dans l’os</span></button></li>
+        <li><button data-tooth="36" data-name="Caries" style="--c:#f4b740"><b>Carie</b><span>Perte locale de minéralisation</span></button></li>
+        <li><button data-tooth="46" data-name="Deep Caries" style="--c:#ef6f4e"><b>Carie profonde</b><span>Carie proche de la pulpe</span></button></li>
+        <li><button data-tooth="43" data-name="Periapical Lesion" style="--c:#b08cff"><b>Lésion périapicale</b><span>Zone sombre au bout de la racine</span></button></li>
+      </ul>
+      <a class="link" href="/app/">Essayer avec une radio anonymisée <span aria-hidden="true">↗</span></a>
     </div>
     <figure>
-      <canvas id="gl" role="img" aria-label="Dentition en 3D, avec un exemple de chaque anomalie sur une dent"></canvas>
-      <ul id="anomalies">
-        <li><button data-tooth="48" data-name="Impacted" style="--c:#4cc9f0"><b>Dent incluse</b>dent restée dans l’os, non sortie</button></li>
-        <li><button data-tooth="36" data-name="Caries" style="--c:#f4b740"><b>Carie</b>perte de minéralisation localisée</button></li>
-        <li><button data-tooth="46" data-name="Deep Caries" style="--c:#ef6f4e"><b>Carie profonde</b>carie étendue, proche de la pulpe</button></li>
-        <li><button data-tooth="43" data-name="Periapical Lesion" style="--c:#b08cff"><b>Lésion périapicale</b>zone sombre au bout de la racine</button></li>
-      </ul>
-      <figcaption class="small">Modèle 3D générique, exemples fictifs.</figcaption>
+      <canvas id="gl" role="img" aria-label="Dentition en 3D avec quatre exemples fictifs"></canvas>
+      <figcaption>Modèle 3D générique · Exemples fictifs</figcaption>
     </figure>
-  </div>
-</div>
+  </section>
 
-<section class="wrap idea" aria-labelledby="t-idee">
-  <div>
-    <h2 id="t-idee">L’idée</h2>
-    <p>Une radiographie panoramique montre toute la dentition d’un coup. La lire reste long et délicat&nbsp;: lésions petites, contrastes faibles, structures superposées.</p>
-    <p>DentVision AI lit la même image que le dentiste et lui signale les zones à regarder de plus près.</p>
-  </div>
-  <ol class="steps">
-    <li><h3>Importer</h3><p>Un fichier PNG ou JPEG, sans nom de patient.</p></li>
-    <li><h3>Vérifier</h3><p>Chaque zone suspecte est encadrée, avec le numéro de la dent, un score de confiance et un second avis.</p></li>
-    <li><h3>Décider</h3><p>Le dentiste confirme ou écarte chaque détection, puis imprime sa synthèse.</p></li>
-  </ol>
-</section>
-
-<section class="tinted" aria-labelledby="t-equipe">
-  <div class="wrap team">
-    <h2 id="t-equipe">Notre équipe</h2>
-    <p>Les personnes derrière ce projet du module MLOps, TEK-UP 2026.</p>
-    <ul>
-      <li><img src="/app/equipe/haythem.jpg" alt="" width="128" height="128"><h3>Haythem Ghazouani</h3><p>Encadrant</p></li>
-      <li><img src="/app/equipe/molka.jpg" alt="" width="128" height="128"><h3>Molka Cherni</h3><p>Équipe</p></li>
-      <li><img src="/app/equipe/sarra.jpg" alt="" width="128" height="128"><h3>Sarra Touati</h3><p>Équipe</p></li>
-      <li><img src="/app/equipe/alaa.jpg" alt="" width="128" height="128"><h3>Alaa Eddine Zamouri</h3><p>Équipe</p></li>
-    </ul>
-  </div>
-</section>
+  <section class="team" id="equipe" aria-labelledby="titre-equipe">
+    <div class="wrap">
+      <h2 id="titre-equipe">L’équipe du projet</h2>
+      <ul>
+        <li><img src="/app/equipe/alaa.jpg" alt="" width="70" height="70"><h3>Alaa Eddine Zamouri</h3><p>Équipe</p></li>
+        <li><img src="/app/equipe/molka.jpg" alt="" width="70" height="70"><h3>Molka Cherni</h3><p>Équipe</p></li>
+        <li><img src="/app/equipe/sarra.jpg" alt="" width="70" height="70"><h3>Sarra Touati</h3><p>Équipe</p></li>
+        <li><img src="/app/equipe/haythem.jpg" alt="" width="70" height="70"><h3>Haythem Ghazouani</h3><p>Encadrant</p></li>
+      </ul>
+    </div>
+  </section>
 </main>
-
 <footer>
   <div class="wrap">
-    <p>DentVision AI est un prototype de recherche, pas un dispositif médical.</p>
-    <p><a href="https://github.com/zouloulou75/dentvision-ai">Code source</a> (AGPL-3.0) · Données d’apprentissage&nbsp;: DENTEX (Hamamci et al., 2023), CC BY-NC-SA 4.0 · Détection&nbsp;: Ultralytics YOLO11, AGPL-3.0</p>
+    <p><b>DentVision AI</b> est un prototype de recherche, pas un dispositif médical.</p>
+    <a href="https://github.com/zouloulou75/dentvision-ai">Code source <span aria-hidden="true">↗</span></a>
+    <p>TEK-UP 2026 &nbsp; / &nbsp; Données d’apprentissage <a href="https://arxiv.org/abs/2305.19112">DENTEX</a> (Hamamci et al., 2023), CC BY-NC-SA 4.0 &nbsp; / &nbsp; Ultralytics YOLO11 et code du projet, AGPL-3.0</p>
   </div>
 </footer>
 <script src="/app/dentition.js"></script>

@@ -3,104 +3,320 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Le projet · DentVision AI</title>
-<meta name="description" content="Données, modèles, résultats, chaîne MLOps et limites de DentVision AI, projet du module MLOps de TEK-UP 2026.">
+<title>Le parcours MLOps · DentVision AI</title>
+<meta name="description" content="Les huit étapes de DentVision AI, les expériences MLflow, les résultats sur DENTEX et les essais de dérive et de réentraînement.">
 <link rel="icon" href="/app/mark.png">
 <link rel="stylesheet" href="/app/base.css">
 <link rel="stylesheet" href="/app/site.css">
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="/"><img src="/app/mark.png" alt="" width="34" height="34"><b>DentVision <span>AI</span></b></a>
-  <nav class="pages" aria-label="Pages du site"><a href="/">Accueil</a><a href="/projet" aria-current="page">Le projet</a><a href="/app/">Espace dentiste</a></nav>
-</header>
-
-<main>
-<div class="hero short">
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="masthead">
   <div class="wrap">
-    <div>
-      <h1>De la radiographie annotée au site en ligne</h1>
-      <p class="lead">Comment détecter des anomalies dentaires automatiquement, tout en gardant des modèles fiables, traçables et capables d’évoluer&nbsp;? Voici notre réponse, avec ce qu’elle réussit et ce qu’elle rate encore.</p>
+    <a class="brand" href="/"><img src="/app/mark.png" alt="" width="37" height="37"><b>DentVision <span>AI</span></b></a>
+    <nav aria-label="Navigation principale">
+      <a href="/">Accueil</a>
+      <a href="/projet" aria-current="page">Parcours MLOps</a>
+      <a href="/projet#resultats">Résultats</a>
+      <a href="/#equipe">Équipe</a>
+    </nav>
+    <a class="access" href="/app/">Espace dentiste <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+<main id="contenu">
+  <div class="wrap course">
+    <div class="heading">
+      <h1>Parcours MLOps</h1>
+      <div class="tools">
+        <button id="mode" type="button" hidden>Tout afficher</button>
+        <button id="present" type="button" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM8 21l4-4 4 4M10 8l5 2.5-5 2.5z"/></svg>
+          <span>Présenter</span>
+        </button>
+      </div>
+    </div>
+    <div class="reader">
+      <nav class="index" aria-label="Étapes de la chaîne MLOps">
+        <a href="#donnees"><span>01</span> Audit de DENTEX</a>
+        <a href="#versions"><span>02</span> Versionnage</a>
+        <a href="#entrainement"><span>03</span> Entraînement</a>
+        <a href="#validation"><span>04</span> Validation des modèles</a>
+        <a href="#integration"><span>05</span> API et tests continus</a>
+        <a href="#deploiement"><span>06</span> Déploiement continu</a>
+        <a href="#suivi"><span>07</span> Surveillance et dérive</a>
+        <a href="#reentrainement"><span>08</span> Réentraînement</a>
+      </nav>
+      <div class="chapters">
+        <section class="step" id="donnees" aria-labelledby="titre-1">
+          <div class="eyebrow">Étape 01 / 08 <span>·</span> DENTEX</div>
+          <h2 id="titre-1" tabindex="-1">Préparer les radiographies</h2>
+          <p class="summary">Nous avons vérifié les archives DENTEX avant de séparer les données. Une radio sans annotation peut tout de même contenir une anomalie.</p>
+          <div class="procedure">
+            <ol>
+              <li>Sur les 705 panoramiques de départ, nous avons écarté 27 images sans annotation et un doublon du jeu de test.</li>
+              <li>Nous avons converti les polygones des experts en rectangles au format YOLO. Chaque anomalie fournit aussi une ligne de mesures pour le second avis.</li>
+              <li>Nous avons réparti les images par radiographie, en préservant la répartition des classes. Toutes les annotations d’une même radio restent ensemble.</li>
+            </ol>
+            <figure>
+              <figcaption>Répartition des 677 radios retenues</figcaption>
+              <div class="split-label"><strong>537</strong><strong>140</strong></div>
+              <div class="split-bar" aria-hidden="true"></div>
+              <div class="split-label"><span>Entraînement</span><span>Développement</span></div>
+              <dl class="stats">
+                <div><dt>Annotations des experts</dt><dd>3&nbsp;521</dd></div>
+                <div><dt>Types d’anomalies</dt><dd>4</dd></div>
+              </dl>
+              <p>46 autres panoramiques sont restées à part jusqu’à l’évaluation finale.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Le fichier configs/dataset.yaml fixe la graine aléatoire à 42. À partir des archives sources, DVC exécute l’audit, la conversion, la répartition et l’extraction des mesures. Le script de répartition vérifie que les partitions sont disjointes.</p>
+            <pre><code>dvc repro audit convert_train split tabular_features</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/src/data/split_dataset.py">src/data/split_dataset.py <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="versions" aria-labelledby="titre-2">
+          <div class="eyebrow">Étape 02 / 08 <span>·</span> DVC · Git</div>
+          <h2 id="titre-2" tabindex="-1">Retrouver les mêmes données</h2>
+          <p class="summary">Un score ne se compare à un autre que si nous savons quelles images ont servi à le mesurer. Nous avons relié chaque version du code à ses données.</p>
+          <div class="procedure">
+            <ol>
+              <li>Nous avons décrit les dépendances et les sorties des étapes dans <code>dvc.yaml</code>. Git conserve les scripts, la configuration et le fichier de verrouillage <code>dvc.lock</code>.</li>
+              <li>DVC enregistre les empreintes des fichiers. Nous partageons les données préparées et les poids des trois modèles sur un espace DagsHub réservé à l’équipe.</li>
+              <li>Sur une autre machine, nous récupérons une version précise avec Git et DVC. Si une entrée change, DVC recalcule les étapes concernées.</li>
+            </ol>
+            <figure>
+              <figcaption>Ce que l’équipe peut reproduire</figcaption>
+              <ol class="path">
+                <li><b>Git</b>Code et configuration</li>
+                <li><b>DVC</b>Audit, conversion et partitions</li>
+                <li><b>DagsHub</b>Jeu YOLO, table de mesures et poids</li>
+              </ol>
+              <p>Les radiographies et les poids restent hors du dépôt Git.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Le premier appel nécessite les droits sur le stockage DVC. Le second permet de reproduire la préparation à partir des archives disponibles localement.</p>
+            <pre><code>dvc pull materialize tabular_features
+dvc repro split tabular_features</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/dvc.yaml">dvc.yaml <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="entrainement" aria-labelledby="titre-3">
+          <div class="eyebrow">Étape 03 / 08 <span>·</span> YOLO11 · MLflow</div>
+          <h2 id="titre-3" tabindex="-1">Comparer cinq entraînements</h2>
+          <p class="summary">Quelle taille de réseau et quelle résolution choisir pour repérer les anomalies&nbsp;? Nous avons comparé cinq configurations YOLO11 sur les mêmes 140 radios de développement.</p>
+          <div class="procedure">
+            <ol>
+              <li>Après un essai technique sur un petit échantillon, nous avons entraîné les réseaux sur GPU. MLflow conserve les paramètres, les scores et les poids sur DagsHub.</li>
+              <li>YOLO11s à 1&nbsp;024 pixels obtient la meilleure mAP50. Cette mesure compare la qualité des détections pour les quatre classes. Un deuxième YOLO11s apprend séparément les 32 numéros de dents.</li>
+              <li>Pour le second avis, nous avons comparé la régression logistique à quatre variantes de forêt aléatoire par validation croisée en cinq plis, groupés par radio.</li>
+            </ol>
+            <figure>
+              <figcaption>Détection des anomalies · mAP50 sur Dev</figcaption>
+              <table><thead><tr><th>Réseau</th><th>Pixels</th><th>mAP50</th></tr></thead>
+              <tbody>
+                <tr><th>YOLO11n</th><td>640</td><td>0,444</td></tr>
+                <tr><th>YOLO11n</th><td>1&nbsp;024</td><td>0,466</td></tr>
+                <tr><th>YOLO11s</th><td>640</td><td>0,471</td></tr>
+                <tr><th>YOLO11m</th><td>640</td><td>0,463</td></tr>
+                <tr class="chosen"><th>YOLO11s</th><td>1&nbsp;024</td><td>0,474</td></tr>
+              </tbody></table>
+              <p>Nous avons retenu YOLO11s à 1&nbsp;024 pixels. Son identifiant MLflow commence par fc0e8bbf.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Le choix initial du candidat tabulaire repose sur la moyenne du macro-F1 en validation croisée sur l’entraînement. Nous contrôlons ensuite le rappel de chaque classe sur le jeu de développement (Dev). La mAP50 agrège les scores AP des quatre classes avec un seuil de recouvrement de 50&nbsp;% entre les rectangles. Sur 82 radios Dev jamais vues par le modèle de numérotation, il a associé le bon numéro à 214 des 238 anomalies correctement détectées.</p>
+            <pre><code>python -m src.models.compare_tabular --mlflow</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/docs/09-IMPLEMENTATION.md">docs/09-IMPLEMENTATION.md <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="validation" aria-labelledby="titre-4">
+          <div class="eyebrow">Étape 04 / 08 <span>·</span> MLflow Registry</div>
+          <h2 id="titre-4" tabindex="-1">Choisir les modèles à servir</h2>
+          <p class="summary">Avant de promouvoir un modèle dans le registre MLflow, nous avons contrôlé les scores sur Dev et demandé l’approbation d’un membre de l’équipe.</p>
+          <div class="procedure">
+            <ol>
+              <li>Pour la détection, nous avons fixé deux planchers, 0,45 de mAP50 et 0,28 de mAP50–95. YOLO11s les dépasse tous les deux.</li>
+              <li>Pour le second avis, nous avons exigé un macro-F1 d’au moins 0,50 et un rappel d’au moins 70&nbsp;% sur les lésions périapicales. Nous avons retenu la régression logistique.</li>
+              <li>Le 28 décembre 2026, l’équipe a attribué l’alias <code>champion</code> aux versions retenues dans MLflow. Nous avons ensuite évalué le détecteur une seule fois sur les 46 radios réservées.</li>
+            </ol>
+            <figure>
+              <figcaption>Registre MLflow · mesures sur Dev</figcaption>
+              <dl class="stats">
+                <div><dt>Détecteur YOLO · v5</dt><dd>0,474 <small>mAP50</small></dd></div>
+                <div><dt>Détecteur YOLO · v5</dt><dd>0,304 <small>mAP50–95</small></dd></div>
+                <div><dt>Régression logistique · v1</dt><dd>0,556 <small>macro-F1</small></dd></div>
+                <div><dt>Rappel sur 25 lésions périapicales</dt><dd>80&nbsp;%</dd></div>
+              </dl>
+              <p>Nous avons fixé les seuils après avoir vu les résultats Dev. Le statut de champion reste interne au projet.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Ces deux contrôles lisent les seuils sans changer le registre. La promotion demande une approbation nominative. Les modèles gardent le statut de candidats de recherche dans l’API.</p>
+            <pre><code>python -m src.models.champion check
+python -m src.models.champion --config configs/yolo_champion.yaml check</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/src/models/champion.py">src/models/champion.py <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="integration" aria-labelledby="titre-5">
+          <div class="eyebrow">Étape 05 / 08 <span>·</span> FastAPI · CI</div>
+          <h2 id="titre-5" tabindex="-1">Tester le service de prédiction</h2>
+          <p class="summary">Nous avons relié les trois modèles à l’espace dentiste avec FastAPI. Chaque modification passe par des contrôles automatiques avant la construction de l’image Docker.</p>
+          <div class="procedure">
+            <ol>
+              <li>La route <code>/detect</code> encadre les anomalies et propose les numéros de dents. La route <code>/second-opinion</code> extrait les mesures de la zone choisie et renvoie les probabilités du modèle tabulaire.</li>
+              <li>Sur chaque envoi de code et chaque demande de fusion, GitHub Actions lance Black, Flake8 et les tests pytest sur des données synthétiques.</li>
+              <li>La CI bloque sous 75&nbsp;% de couverture du code. Sur les demandes de fusion internes, CML publie les tests, la couverture et les écarts de scores Dev par rapport à la branche cible.</li>
+            </ol>
+            <figure>
+              <figcaption>Contrôles automatisés de l’API</figcaption>
+              <dl class="stats">
+                <div><dt>Requête valide avec modèle chargé</dt><dd>200</dd></div>
+                <div><dt>Zone de mesure invalide</dt><dd>422</dd></div>
+                <div><dt>File d’attente pleine</dt><dd>429</dd></div>
+                <div><dt>Modèle indisponible</dt><dd>503</dd></div>
+              </dl>
+              <p>La couverture mesure la part du code exécutée pendant les tests. Les scores des modèles sont évalués séparément.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Les tests couvrent aussi les prédictions individuelles et par lot. L’absence de poids renvoie une erreur explicite, ce qui évite de présenter une détection fictive.</p>
+            <pre><code>pytest --cov=src --cov-fail-under=75</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/.github/workflows/ci.yml">.github/workflows/ci.yml <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="deploiement" aria-labelledby="titre-6">
+          <div class="eyebrow">Étape 06 / 08 <span>·</span> Docker · CD</div>
+          <h2 id="titre-6" tabindex="-1">Basculer vers la nouvelle version</h2>
+          <p class="summary">Comment vérifier la nouvelle version sans interrompre les requêtes en cours&nbsp;? Nous avons mis en place deux environnements sur le serveur avec un déploiement Blue/Green.</p>
+          <div class="procedure">
+            <ol>
+              <li>Après une fusion validée dans <code>main</code>, GitHub Actions construit l’image Docker et la publie dans GHCR avec l’identifiant du commit. Les poids restent sur le serveur.</li>
+              <li>Le serveur démarre la nouvelle version à côté de celle en service. Avant de rediriger le trafic, il vérifie que les modèles se chargent et qu’une image peut être analysée.</li>
+              <li>En cas d’échec du contrôle, la version en service reste active. Après une bascule réussie, l’action <code>rollback</code> permet de revenir à la version précédente.</li>
+            </ol>
+            <figure>
+              <figcaption>Essais sur le serveur · 28 décembre 2026</figcaption>
+              <dl class="stats">
+                <div><dt>Mise en ligne</dt><dd>2 min</dd></div>
+                <div><dt>Visites réussies pendant la bascule</dt><dd>181 / 181</dd></div>
+                <div><dt>Retour arrière</dt><dd>10 s</dd></div>
+                <div><dt>Visites réussies pendant le retour</dt><dd>38 / 38</dd></div>
+              </dl>
+              <p>Ces durées décrivent un essai sur le serveur. Le changement de modèle nécessite toujours une décision humaine.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Le workflow de livraison vérifie aussi la version du code renvoyée par la route publique /health. Le retour arrière couvre une seule version et les deux environnements partagent le même serveur.</p>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/docs/16-DEPLOIEMENT.md">docs/16-DEPLOIEMENT.md <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="suivi" aria-labelledby="titre-7">
+          <div class="eyebrow">Étape 07 / 08 <span>·</span> Grafana</div>
+          <h2 id="titre-7" tabindex="-1">Repérer une dérive des images</h2>
+          <p class="summary">Nous avons suivi le fonctionnement de l’API et testé séparément ce qui se passe lorsque la qualité des images change. Ces essais ont eu lieu en local.</p>
+          <div class="procedure">
+            <ol>
+              <li>Prometheus collecte le nombre de requêtes, les erreurs, les temps de réponse et les détections. Nous visualisons ces mesures dans Grafana.</li>
+              <li>L’API ne conserve pas les radiographies. Nous avons donc comparé un dossier de 140 images aux 537 radios d’entraînement, puis simulé un flou et une baisse de luminosité de 40&nbsp;%.</li>
+              <li>L’alerte globale exige au moins 50 radios et 30&nbsp;% de variables en dérive. L’assombrissement a modifié l’intensité moyenne, sa dispersion, l’entropie et la netteté.</li>
+            </ol>
+            <figure>
+              <figcaption>Simulations locales · variables en dérive</figcaption>
+              <dl class="stats">
+                <div><dt>Dev avec annotations</dt><dd>0 / 18</dd></div>
+                <div><dt>Images floutées</dt><dd>1 / 7</dd></div>
+                <div><dt>Images assombries</dt><dd>4 / 7</dd></div>
+              </dl>
+              <p class="flag">Alerte sur les images assombries</p>
+              <p>Une dérive signale que les entrées ont changé. Il faut des annotations pour mesurer son effet sur les prédictions.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Nous utilisons le test de Kolmogorov-Smirnov pour les variables numériques et le χ² pour les catégories. Une variable est signalée si la valeur p corrigée est inférieure à 0,05 et si l’indice de stabilité PSI atteint 0,2. Le rapport compare 7 variables sans annotations et 18 avec annotations.</p>
+            <pre><code>python -m src.monitoring.drift --images data/processed/yolo_dataset/images/dev --simulate dark</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/src/monitoring/drift.py">src/monitoring/drift.py <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="reentrainement" aria-labelledby="titre-8">
+          <div class="eyebrow">Étape 08 / 08 <span>·</span> Prefect</div>
+          <h2 id="titre-8" tabindex="-1">Pourquoi refuser un meilleur score&nbsp;?</h2>
+          <p class="summary">Lors de notre essai local, la dérive simulée a déclenché le réentraînement du modèle tabulaire. Le score moyen a progressé, mais le nouveau modèle a manqué davantage de lésions.</p>
+          <div class="procedure">
+            <ol>
+              <li>Nous avons configuré Prefect pour contrôler les arrivées chaque lundi à 8&nbsp;h, heure de Paris. Pour la démonstration, nous avons lancé le flux sur les images assombries.</li>
+              <li>Le flux a réentraîné un candidat sur la table annotée existante. Nous avons comparé la forêt aléatoire à la régression logistique sur les mêmes lignes de Dev.</li>
+              <li>Le macro-F1, moyenne des scores F1 des quatre classes, doit gagner au moins 0,01. Aucun rappel par classe ne doit perdre plus de 5 points. Les pertes de 40 et 18 points ont bloqué la promotion.</li>
+            </ol>
+            <figure>
+              <figcaption>Contrôle Prefect · essai local sur Dev</figcaption>
+              <table><thead><tr><th>Mesure</th><th>Actuel</th><th>Candidat</th></tr></thead>
+              <tbody>
+                <tr><th>Macro-F1</th><td>0,556</td><td>0,586</td></tr>
+                <tr><th>Rappel · lésions périapicales</th><td>80&nbsp;%</td><td>40&nbsp;%</td></tr>
+                <tr><th>Rappel · caries profondes</th><td>51&nbsp;%</td><td>33&nbsp;%</td></tr>
+              </tbody></table>
+              <p class="flag">Candidat refusé · modèle en service inchangé</p>
+              <p>Les données d’entraînement sont restées identiques. Pour apprendre des nouveaux cas, il faudra d’abord les annoter.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Dans l’environnement Prefect local, le flux enregistre sa décision dans reports/retraining/decision.json. Le résultat observé est challenger_rejected. Même lorsqu’un candidat passe les contrôles, le flux ne remplace jamais le modèle en service.</p>
+            <pre><code>python -m flows.retraining --no-mlflow --images data/processed/yolo_dataset/images/dev --simulate dark</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/flows/retraining.py">flows/retraining.py <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <nav class="pager" aria-label="Changer d’étape" hidden>
+          <button type="button" id="previous"><span aria-hidden="true">←</span> Précédente</button>
+          <span id="position" aria-live="polite"></span>
+          <button class="cta" type="button" id="next"><b>Suivante</b> <span aria-hidden="true">→</span></button>
+        </nav>
+      </div>
     </div>
   </div>
-</div>
 
-<section class="wrap split" aria-labelledby="t-donnees">
-  <div>
-    <h2 id="t-donnees">Les données</h2>
-    <p>677 radiographies panoramiques du jeu public DENTEX, où des experts ont marqué 3&nbsp;521 anomalies. 537 servent à apprendre et 140 à choisir le meilleur modèle.</p>
-    <p>46 autres radiographies ont été gardées à part. Elles n’ont servi qu’une fois, pour l’évaluation finale.</p>
-  </div>
-  <table class="bars">
-    <caption>Anomalies marquées par les experts</caption>
-    <tbody>
-      <tr><th scope="row">Carie</th><td><i style="--v:100%"></i>2&nbsp;184</td></tr>
-      <tr><th scope="row">Dent incluse</th><td><i style="--v:27.7%"></i>604</td></tr>
-      <tr><th scope="row">Carie profonde</th><td><i style="--v:26.3%"></i>575</td></tr>
-      <tr><th scope="row">Lésion périapicale</th><td><i style="--v:7.2%"></i>158</td></tr>
-    </tbody>
-  </table>
-</section>
-
-<section class="tinted" aria-labelledby="t-modeles">
-  <div class="wrap">
-    <h2 id="t-modeles">Trois modèles se complètent</h2>
-    <ol class="steps wide">
-      <li><h3>Repérer l’anomalie</h3><p>Un premier modèle YOLO11 encadre les zones suspectes et leur donne un nom. Nous avons comparé cinq entraînements pour choisir celui-ci.</p></li>
-      <li><h3>Trouver la dent</h3><p>Un second YOLO11 reconnaît les 32 dents. Quand l’anomalie est bien repérée, le numéro proposé est juste 9 fois sur 10.</p></li>
-      <li><h3>Donner un second avis</h3><p>Une régression logistique mesure la zone&nbsp;: contraste, texture, taille, position. Si elle n’est pas d’accord, la page affiche «&nbsp;à vérifier&nbsp;».</p></li>
-    </ol>
-  </div>
-</section>
-
-<section class="wrap" aria-labelledby="resultats">
-  <h2 id="resultats">Les résultats</h2>
-  <p class="measure">Mesurés une seule fois, sur les 46 radiographies gardées à part. «&nbsp;Retrouvées&nbsp;»&nbsp;: la part des vraies anomalies que le modèle a vues. «&nbsp;Alertes justes&nbsp;»&nbsp;: la part de ses alertes qui étaient vraies.</p>
-  <table class="bars two">
-    <thead><tr><th scope="col">Anomalie</th><th scope="col">Retrouvées</th><th scope="col">Alertes justes</th><th scope="col">Cas</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">Dent incluse</th><td><i style="--v:90%"></i>90&nbsp;%</td><td><i style="--v:72%"></i>72&nbsp;%</td><td>40</td></tr>
-      <tr><th scope="row">Carie profonde</th><td><i style="--v:56%"></i>56&nbsp;%</td><td><i style="--v:56%"></i>56&nbsp;%</td><td>32</td></tr>
-      <tr><th scope="row">Carie</th><td><i style="--v:40%"></i>40&nbsp;%</td><td><i style="--v:39%"></i>39&nbsp;%</td><td>101</td></tr>
-      <tr><th scope="row">Lésion périapicale</th><td><i style="--v:28%"></i>28&nbsp;%</td><td><i style="--v:29%"></i>29&nbsp;%</td><td>9</td></tr>
-    </tbody>
-    <tfoot><tr><th scope="row">Moyenne des quatre</th><td><i style="--v:53%"></i>53&nbsp;%</td><td><i style="--v:49%"></i>49&nbsp;%</td><td>182</td></tr></tfoot>
-  </table>
-  <p class="measure small">Le chiffre des lésions périapicales repose sur 9 cas seulement&nbsp;: il est très incertain. Score global (mAP50)&nbsp;: 0,478. Notre ambition de départ, 0,80, n’est pas atteinte.</p>
-</section>
-
-<section class="tinted" aria-labelledby="t-chaine">
-  <div class="wrap">
-    <h2 id="t-chaine">La chaîne MLOps</h2>
-    <p class="measure">Chaque étape laisse une trace, et une personne garde la décision finale.</p>
-    <ol class="chain">
-      <li><h3>Versionner</h3><p>Chaque résultat peut être relié aux données qui l’ont produit.</p><b>DVC, Git</b></li>
-      <li><h3>Comparer</h3><p>Tous les entraînements sont suivis, y compris ceux qui ont échoué.</p><b>MLflow, DagsHub</b></li>
-      <li><h3>Tester</h3><p>Chaque modification du code passe des contrôles automatiques.</p><b>GitHub Actions</b></li>
-      <li><h3>Mettre en ligne</h3><p>La nouvelle version démarre à côté de l’ancienne. Les visiteurs n’y passent que si elle fonctionne.</p><b>Docker, Blue/Green</b></li>
-      <li><h3>Surveiller</h3><p>Des tableaux de bord montrent les requêtes, les temps de réponse et les anomalies trouvées.</p><b>Prometheus, Grafana</b></li>
-      <li><h3>Réentraîner</h3><p>Si les images changent, le modèle du second avis est réentraîné. Il doit passer un contrôle qualité, puis être approuvé par une personne.</p><b>Prefect</b></li>
-    </ol>
-    <p class="measure small">Sur ce site, les étapes 1 à 4 sont en place. La surveillance et le réentraînement tournent sur la machine de l’équipe.</p>
-  </div>
-</section>
-
-<section class="wrap" aria-labelledby="t-limites">
-  <h2 id="t-limites">Les limites</h2>
-  <ul class="limits">
-    <li><b>Aucune validation clinique.</b> C’est un prototype de recherche, pas un dispositif médical.</li>
-    <li><b>Un seul jeu de données.</b> Une radiographie prise avec un autre appareil peut donner de moins bons résultats.</li>
-    <li><b>Des anomalies rares.</b> Les lésions périapicales manquent d’exemples et sont souvent ratées.</li>
-  </ul>
-  <p class="actions"><a class="button primary" href="/app/">Essayer l’espace dentiste</a><a class="button light" href="https://github.com/zouloulou75/dentvision-ai">Lire le code source</a></p>
-</section>
+  <section id="resultats" class="results" aria-labelledby="titre-resultats">
+    <div class="wrap">
+      <div>
+        <a id="return-step" class="link" hidden href="#reentrainement">← Retour au parcours</a>
+        <p class="eyebrow">Évaluation finale · DENTEX</p>
+        <h2 id="titre-resultats" tabindex="-1">Ce que le détecteur a retrouvé</h2>
+        <p>Nous avons évalué YOLO11s sur 46 panoramiques réservées, soit 182 anomalies annotées. Sa mAP50 atteint <b>0,478</b> pour un objectif initial de 0,80.</p>
+        <p>Le rappel mesure la part des anomalies retrouvées. La précision mesure la part des alertes justes.</p>
+      </div>
+      <div>
+        <table>
+          <caption>Détection des anomalies sur les 46 panoramiques</caption>
+          <thead><tr><th>Anomalie</th><th>Cas</th><th>Rappel</th><th>Précision</th></tr></thead>
+          <tbody>
+            <tr><th>Dent incluse</th><td>40</td><td><meter min="0" max="100" value="90" aria-label="Rappel"></meter>90&nbsp;%</td><td>72&nbsp;%</td></tr>
+            <tr><th>Carie profonde</th><td>32</td><td><meter min="0" max="100" value="56" aria-label="Rappel"></meter>56&nbsp;%</td><td>56&nbsp;%</td></tr>
+            <tr><th>Carie</th><td>101</td><td><meter min="0" max="100" value="40" aria-label="Rappel"></meter>40&nbsp;%</td><td>39&nbsp;%</td></tr>
+            <tr><th>Lésion périapicale</th><td>9</td><td><meter min="0" max="100" value="28" aria-label="Rappel"></meter>28&nbsp;%</td><td>29&nbsp;%</td></tr>
+          </tbody>
+        </table>
+        <p>Le rappel des lésions périapicales reste très incertain avec neuf cas. L’étude porte sur un seul jeu de données et ne constitue pas une validation clinique.</p>
+        <a class="link" href="/app/">Ouvrir l’espace dentiste <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </section>
 </main>
-
 <footer>
   <div class="wrap">
-    <p>DentVision AI est un prototype de recherche, pas un dispositif médical.</p>
-    <p><a href="https://github.com/zouloulou75/dentvision-ai">Code source</a> (AGPL-3.0) · Données d’apprentissage&nbsp;: <a href="https://arxiv.org/abs/2305.19112">DENTEX (Hamamci et al., 2023)</a>, CC BY-NC-SA 4.0 · Détection&nbsp;: Ultralytics YOLO11, AGPL-3.0</p>
+    <p><b>DentVision AI</b> est un prototype de recherche, pas un dispositif médical.</p>
+    <a href="https://github.com/zouloulou75/dentvision-ai">Code source <span aria-hidden="true">↗</span></a>
+    <p>TEK-UP 2026 &nbsp; / &nbsp; Données d’apprentissage <a href="https://arxiv.org/abs/2305.19112">DENTEX</a> (Hamamci et al., 2023), CC BY-NC-SA 4.0 &nbsp; / &nbsp; Ultralytics YOLO11 et code du projet, AGPL-3.0</p>
   </div>
 </footer>
+<script src="/app/projet.js"></script>
 </body>
 </html>
