@@ -175,7 +175,7 @@ Le detecteur d'anomalies ne connait que 4 classes. Un second YOLO (`yolo11s-teet
 - **Numero donne aux anomalies detectees sur Dev** : 358 justes sur 393 (91,1 %) ; sur les 82 radiographies jamais vues par ce modele, **214 sur 238 (89,9 %)**. L'erreur courante est la dent voisine (37 au lieu de 38). Les fausses alertes ne sont pas comptees, faute de numero de reference.
 - **Fausses alertes hors des dents** : une anomalie qui ne touche aucune dent est masquee, et leur nombre est affiche. Sur Dev, cette regle ne retire aucune des 393 detections placees sur une vraie anomalie, et 1 fausse alerte sur 148 : elle sert surtout sur des images differentes de DENTEX.
 - **Modeles en desaccord** : la page affiche les deux noms et « a verifier ». Sur Dev (seuil 0,25), quand les deux modeles sont d'accord, la detection est juste 214 fois sur 344 (62 %) ; sinon 100 fois sur 189 (53 %), et le second avis 27 fois (14 %).
-- **Image inhabituelle** : les 537 radiographies Train ont un rapport largeur / hauteur de 1,60 a 2,33, et aucune des 140 de Dev n'en sort. En dehors, `/detect` renvoie `unusual_image: true` et la page avertit le lecteur. Limite : une image d'une autre source avec des proportions habituelles n'est pas signalee.
+- **Image inhabituelle** : les 537 radiographies Train ont un rapport largeur / hauteur de 1,60 a 2,33, et aucune des 140 de Dev n'en sort. En dehors, `/detect` renvoie `unusual_image: true` et la page avertit le lecteur. Le [VAE](#radiographies-inhabituelles--vae-experimental) complete ce controle quand son fichier est present.
 - **Corrections testees et rejetees** (detections justes sur Dev, sur 541, au lieu de 324) : prendre « dent incluse » quand le second avis en est sur a 50 %, 310 ; prendre toujours le second avis, 241 ; ne garder qu'un nom par zone, 315 (il reste 521 detections). Analyser aussi l'image en miroir donne 331 bonnes detections sur 541, pour un temps double.
 - **Consequence** : le numero est une proposition, modifiable dans la page. Un mauvais numero peut changer le second avis.
 - **Sans les poids** (`dvc pull models/yolo_teeth/best.pt`), `/detect` fonctionne et la dent se choisit a la main.
@@ -267,26 +267,30 @@ python -m src.models.vae train --mlflow
 python -m src.models.vae check --images <dossier>
 ```
 
-Une image est signalee si l'erreur de reconstruction, la distance dans l'espace latent ou cinq statistiques simples (luminosite, contraste, ecart-type, entropie, nettete) depassent leur limite. Limites fixees sur 107 radiographies Train gardees a part, qui servent aussi a choisir l'epoque.
+Une image est signalee si l'erreur de reconstruction, la distance dans l'espace latent ou cinq statistiques simples (luminosite, contraste, ecart-type, entropie, nettete) depassent leur limite. Limites fixees sur 107 radiographies Train gardees a part, qui servent aussi a choisir l'epoque : les trois scores reunis en signalent au plus 5 %.
 
 Images signalees parmi les 140 de Dev, selon la modification :
 
 | Images | VAE seul | Statistiques seules | Ensemble |
 |---|---|---|---|
-| Dev sans modification (fausses alertes) | 9 % | 5 % | 10 % |
-| Assombrie de 40 % | 14 % | 100 % | 100 % |
-| Eclaircie de 50 % | 99 % | 100 % | 100 % |
+| Dev sans modification (fausses alertes) | 6 % | 3 % | 7 % |
+| Assombrie de 40 % | 11 % | 100 % | 100 % |
+| Eclaircie de 50 % | 96 % | 100 % | 100 % |
 | Contraste reduit | 0 % | 100 % | 100 % |
-| Floue | 8 % | 84 % | 85 % |
-| Bruitee | 5 % | 100 % | 100 % |
-| En negatif | 100 % | 64 % | 100 % |
-| A l'envers | 99 % | 5 % | 99 % |
-| Recadree (60 % du centre) | 80 % | 87 % | 99 % |
-| Tournee de 15 degres | 100 % | 28 % | 100 % |
+| Floue | 6 % | 29 % | 31 % |
+| Bruitee | 4 % | 100 % | 100 % |
+| En negatif | 100 % | 45 % | 100 % |
+| A l'envers | 98 % | 3 % | 98 % |
+| Recadree (60 % du centre) | 73 % | 79 % | 97 % |
+| Tournee de 15 degres | 100 % | 6 % | 100 % |
 
 **Lecture.** Les deux methodes se completent : les statistiques voient les changements d'exposition et de nettete, le VAE voit les changements de contenu. Le VAE seul ne suffirait pas.
 
-**Limites.** Modifications simulees seulement : aucune radiographie d'une autre source n'a ete testee. Le modele surapprend apres environ 18 epoques (537 images). Il n'est ni servi par l'API, ni partage par DVC, ni champion.
+**Choix des limites.** Avec une limite par score (premiere version), 10 % des images normales de Dev etaient signalees (14 sur 140). La limite commune descend a 7 % (10 sur 140), au prix du flou, repere dans 31 % des cas au lieu de 85 %. L'objectif de 5 % a ete fixe avant la mesure et n'a pas ete retouche apres avoir vu Dev.
+
+**Dans l'API.** `/detect` renvoie `unusual_image` et `unusual_reasons` : `proportions`, `content` (VAE) ou `exposure` (statistiques). La page affiche l'avertissement avec la raison ; les detections restent affichees. Le compteur Prometheus `dentvision_unusual_images_total` les compte par raison. Le modele est facultatif : sans `models/vae/vae.pt` (ou `DENTVISION_VAE_WEIGHTS`), seules les proportions sont controlees et `/health` indique `"unusual_check": "proportions_only"` au lieu de `"vae"`. Recuperer le modele : `dvc pull models/vae/vae.pt`.
+
+**Limites.** Modifications simulees seulement : aucune radiographie d'une autre source n'a ete testee. Le modele surapprend apres environ 18 epoques (537 images). Ce n'est pas un modele champion : il avertit, il ne bloque rien.
 
 ## Reentrainement avec Prefect
 `flows/retraining.py` enchaine : compter les radiographies de `data/incoming` -> controler la derive -> reentrainer le modele tabulaire (selection par validation croisee sur Train) -> comparer au modele actuel sur les memes lignes de Dev. La decision est ecrite dans `reports/retraining/decision.json`.

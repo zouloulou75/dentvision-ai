@@ -16,7 +16,7 @@ Il faut au moins 8 Go libres sur le disque de Docker pour construire l'image, pl
 
 ```bash
 source .venv/bin/activate
-dvc pull models/tabular/model.joblib models/yolo/best.pt models/yolo_teeth/best.pt
+dvc pull models/tabular/model.joblib models/yolo/best.pt models/yolo_teeth/best.pt models/vae/vae.pt
 dvc pull tabular_features materialize     # commande séparée : ensemble, DVC oublie les modèles
 mkdir -p models/deployment/proxy          # sinon Docker crée ce dossier en root
 docker build -t dentvision-api .
@@ -49,7 +49,7 @@ Lancer aussi une première fois la commande de l'étape 4 : elle dure environ 1 
 ### 1. Le site (1 min)
 Montrer l'accueil (http://localhost:8000), puis ouvrir l'espace dentiste et importer `data/processed/yolo_dataset/images/dev/train_103.png` : trois dents incluses, numérotées 38, 28 et 18 automatiquement, avec le second avis. Confirmer la première. Dire que le numéro est une proposition à vérifier (juste 9 fois sur 10 sur Dev). L'API elle-même est visible dans http://localhost:8000/docs.
 
-Pour montrer les limites (facultatif) : importer une radiographie d'une autre source, aux proportions inhabituelles. La page avertit que les résultats peuvent être faux. Dire que le modèle a appris sur un seul jeu de données, et que le système le signale au lieu de le cacher.
+Pour montrer les limites (facultatif) : importer une radiographie d'une autre source, ou une radiographie de Dev retournée à l'envers. La page avertit, avec la raison, que les résultats peuvent être faux. Dire que le modèle a appris sur un seul jeu de données, et que le système le signale au lieu de le cacher.
 
 À dire : le modèle est un candidat de recherche. Une réponse vide ne signifie pas que les dents sont saines.
 

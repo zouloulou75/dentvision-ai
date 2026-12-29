@@ -46,11 +46,13 @@ from src.api.detector import (
     MAX_BYTES,
     TOOTH_CONFIDENCE,
     load_detector,
+    load_unusual_detector,
     number_teeth,
     on_teeth,
     read_radiograph,
 )
 from src.data.tabular_features import image_rows
+from src.models.vae import unusual_reasons
 from src.monitoring import metrics
 
 WEB = Path(__file__).parent / "web"
@@ -103,6 +105,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.model = load_model()
     app.state.detector = load_detector()
     app.state.teeth = load_detector("DENTVISION_TEETH_WEIGHTS", DEFAULT_TEETH_WEIGHTS)
+    app.state.unusual = load_unusual_detector()
     model, detector = app.state.model, app.state.detector
     metrics.record_models(
         model["pipeline"].classes_ if model else None,
@@ -126,6 +129,7 @@ app.mount("/app", WebPage(directory=WEB, html=True), name="web")
 app.state.model = None
 app.state.detector = None
 app.state.teeth = None
+app.state.unusual = None
 
 
 class TabularRequest(BaseModel):
@@ -170,7 +174,11 @@ class DetectionResponse(BaseModel):
     image_height: int
     detections: list[Detection]
     hidden_outside_teeth: int = Field(0, description="Anomalies touching no tooth")
-    unusual_image: bool = Field(description="Proportions never seen in training")
+    unusual_image: bool = Field(description="Unlike the training radiographs")
+    unusual_reasons: list[str] = Field(
+        [],
+        description="proportions; content or exposure when the VAE is installed",
+    )
     status: str = "candidate"
     disclaimer: str = DETECT_DISCLAIMER
 
@@ -236,6 +244,8 @@ def health() -> dict[str, str]:
         "model_id": model["model_id"] if model else "none",
         "detector_status": "candidate" if app.state.detector else "not_available",
         "teeth_status": "candidate" if app.state.teeth else "not_available",
+        # Optional: "not_available" would make infra/server/release.sh refuse
+        "unusual_check": "vae" if app.state.unusual else "proportions_only",
     }
 
 
@@ -326,12 +336,17 @@ def detect(
         detections = number_teeth(on_teeth(detections, teeth), teeth)
     metrics.record_detections(detections)
     low, high = TRAIN_PROPORTIONS
+    reasons = [] if low <= image.width / image.height <= high else ["proportions"]
+    if app.state.unusual:
+        reasons += unusual_reasons(app.state.unusual, image)
+    metrics.record_unusual(reasons)
     return DetectionResponse(
         image_width=image.width,
         image_height=image.height,
         detections=detections,
         hidden_outside_teeth=found - len(detections),
-        unusual_image=not low <= image.width / image.height <= high,
+        unusual_image=bool(reasons),
+        unusual_reasons=reasons,
     )
 
 

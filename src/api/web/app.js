@@ -69,7 +69,7 @@ async function detect() {
     const known = new Map(findings.map((f) => [key(f), f]));
     findings = result.detections.map((d) => known.get(key(d)) || { ...d, auto: !!d.tooth, opinion: null, review: null });
     if (!findings.includes(selected)) selected = findings[0] || null;
-    $('warning').hidden = !result.unusual_image;
+    showWarning(result.unusual_reasons);
     const hidden = result.hidden_outside_teeth;
     $('message').textContent = (findings.length ? '' : 'Aucune détection à ce niveau de confiance. ')
       + (hidden ? `${hidden} détection${hidden > 1 ? 's' : ''} hors des dents masquée${hidden > 1 ? 's' : ''}.` : '');
@@ -84,6 +84,18 @@ async function detect() {
     if (id !== detectId) return;
     if (finding.tooth && !finding.opinion) await askOpinion(finding);
   }
+}
+
+const UNUSUAL = {
+  proportions: 'ses proportions',
+  content: 'son contenu (cadrage, orientation ou type d’image)',
+  exposure: 'sa luminosité, son contraste ou sa netteté',
+};
+
+function showWarning(reasons) {
+  $('warning').hidden = !reasons.length;
+  $('warning').textContent = `Cette image ne ressemble pas aux radiographies d’apprentissage, à cause de ${
+    reasons.map((reason) => UNUSUAL[reason]).join(' et de ')}. Les résultats peuvent être faux, même avec une confiance élevée.`;
 }
 
 function open(newFile) {

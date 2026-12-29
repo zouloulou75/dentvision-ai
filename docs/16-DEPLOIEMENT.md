@@ -10,10 +10,10 @@ L'application s'ajoute à un serveur qui héberge déjà d'autres sites derrièr
 - Un nom de domaine qui mène au serveur (enregistrement DNS de type A).
 
 ## Installation
-**1. Sur le PC**, envoyer les trois modèles (34 Mo). Ils ne sont pas dans Git, et `dvc pull` demanderait un jeton DagsHub sur le serveur.
+**1. Sur le PC**, envoyer les trois modèles et le VAE facultatif, qui signale les radiographies inhabituelles (42 Mo). Ils ne sont pas dans Git, et `dvc pull` demanderait un jeton DagsHub sur le serveur.
 
 ```bash
-tar czf /tmp/modeles.tar.gz models/yolo/best.pt models/yolo_teeth/best.pt models/tabular/model.joblib
+tar czf /tmp/modeles.tar.gz models/yolo/best.pt models/yolo_teeth/best.pt models/tabular/model.joblib models/vae/vae.pt
 scp /tmp/modeles.tar.gz ubuntu@dentvision.example.com:
 ```
 
@@ -26,7 +26,9 @@ tar xzf ../modeles.tar.gz
 sudo infra/server/deploy.sh dentvision.example.com
 ```
 
-Le script vérifie d'abord les modèles, `nginx-proxy` et le nom de domaine, et s'arrête sans rien changer si l'un manque. Il construit ensuite l'image, démarre l'application et attend le certificat HTTPS.
+Sur un serveur déjà installé, copier `models/vae/vae.pt` au même endroit avant une mise en ligne : il est lu au démarrage de l'API. Sans lui, l'application fonctionne et ne contrôle que les proportions.
+
+Le script vérifie d'abord les trois modèles, `nginx-proxy` et le nom de domaine, et s'arrête sans rien changer si l'un manque. Il construit ensuite l'image, démarre l'application et attend le certificat HTTPS.
 
 ## Un site ouvert à tous
 | Protection | Réglage |
