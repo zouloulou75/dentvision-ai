@@ -238,12 +238,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="print the plan only")
     parser.add_argument("--no-mlflow", action="store_true")
     parser.add_argument(
+        "--seed", type=int, help="repeat an experiment: other seed, own run name"
+    )
+    parser.add_argument(
+        "--no-register",
+        action="store_true",
+        help="track the run without making it the registry's candidate",
+    )
+    parser.add_argument(
         "--allow-weights-download",
         action="store_true",
         help="let Ultralytics fetch missing weights (only after the licence review)",
     )
     args = parser.parse_args(argv)
     config = load_config(args.config, args.experiments, args.experiment)
+    if args.seed is not None:
+        config["train"]["seed"] = args.seed
+        config["run_name"] += f"-seed{args.seed}"
     if args.allow_weights_download:
         config["allow_weights_download"] = True
     tracker = (
@@ -259,7 +270,8 @@ def main(argv: list[str] | None = None) -> int:
         device=args.device,
         tracker=tracker,
     )
-    if args.mode == "full" and isinstance(tracker, MlflowTracker):
+    register = args.mode == "full" and not args.no_register
+    if register and isinstance(tracker, MlflowTracker):
         # "candidate" only: promotion to "champion" stays a human decision
         summary["candidate_version"] = register_candidate(
             tracker.mlflow.MlflowClient(),
