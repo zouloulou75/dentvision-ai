@@ -26,6 +26,16 @@ experiments:
       imgsz: 1024
       batch: 8  # same as yolo11n-1024; lower it if CUDA runs out of memory
 
+  yolo11s-1024-teeth-init:
+    role: >-
+      same training as yolo11s-1024, but started from our tooth detector, which
+      already knows radiographs, instead of weights learned on everyday photos
+    weights_dir: models/yolo_teeth  # dvc pull models/yolo_teeth/best.pt
+    model: best.pt
+    train:
+      imgsz: 1024
+      batch: 8
+
   yolo11m-conditional:
     role: run only if the GPU allows it
     model: yolo11m.pt

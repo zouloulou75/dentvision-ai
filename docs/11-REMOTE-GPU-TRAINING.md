@@ -12,6 +12,9 @@ Les données préparées sont versionnées par DVC sur le remote DagsHub (`zoulo
 
 La section suivante décrit le flux d'origine par paquet zip, conservé pour un serveur sans accès à DagsHub.
 
+## Expérience : démarrer du modèle des dents (Kaggle)
+`notebooks/02_kaggle_yolo_depuis_dents.ipynb` compare `yolo11s-1024` et `yolo11s-1024-teeth-init`, avec 3 graines chacun. Seuls les poids de départ changent. Règle fixée avant les résultats (`src/models/compare_yolo.py`) : gain moyen de mAP50 d'au moins 0,02 sur Dev, sans baisse sur les lésions périapicales. Aucun modèle n'est inscrit ni promu automatiquement, et la validation officielle n'est pas réutilisée.
+
 ## Principe (flux par paquet zip)
 Le notebook ne contient aucune logique d'entraînement. Il appelle les modules du projet, livrés dans un paquet autonome :
 
