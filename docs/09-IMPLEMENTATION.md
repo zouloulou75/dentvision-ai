@@ -207,6 +207,20 @@ Mesures sur Dev (140 radiographies) enregistrees dans MLflow, meilleur entrainem
 
 Les ecarts sont faibles : deux entrainements de yolo11s a 640 px donnent 0,453 et 0,471. L'alias `candidate` du registre designe le dernier entrainement inscrit, pas forcement le meilleur.
 
+### Essai : demarrer du modele des dents (29/12/2026, rejete)
+Hypothese : le detecteur d'anomalies apprend mieux s'il part de notre modele qui numerote les dents, au lieu de poids appris sur des photos ordinaires. Memes reglages, 3 graines par version, entrainement sur Kaggle (`notebooks/02_kaggle_yolo_depuis_dents.ipynb`). Moyenne ± ecart-type sur Dev :
+
+| Mesure | yolo11s-1024 | depart du modele des dents |
+|---|---|---|
+| mAP50 | 0,493 ± 0,015 | 0,487 ± 0,010 |
+| mAP50-95 | 0,319 ± 0,009 | 0,309 ± 0,008 |
+| AP50 Impacted | 0,863 ± 0,009 | 0,854 ± 0,017 |
+| AP50 Caries | 0,468 ± 0,017 | 0,437 ± 0,014 |
+| AP50 Deep Caries | 0,409 ± 0,033 | 0,438 ± 0,029 |
+| AP50 Periapical Lesion | 0,232 ± 0,041 | 0,218 ± 0,013 |
+
+**Decision : rejete.** La regle, ecrite avant les resultats, demandait +0,02 de mAP50 sans baisse sur les lesions periapicales ; l'essai donne -0,006 et -0,014. Avec 3 graines, ces ecarts restent de l'ordre de la variation entre entrainements : l'essai ne montre pas de gain, il ne prouve pas que ce depart est moins bon. Le champion ne change pas, et la validation officielle n'a pas ete reutilisee.
+
 ## Monitoring de l'API
 `/metrics` publie des compteurs (src/monitoring/metrics.py), Prometheus les lit toutes les 10 s et Grafana les affiche. Aucune radiographie, aucun nom de fichier et aucune valeur de feature n'y figure.
 
