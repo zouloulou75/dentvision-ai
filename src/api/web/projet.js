@@ -1,6 +1,6 @@
 'use strict';
 
-// The report is readable without JS. The URL identifies a chapter, including
+// Shared by projet.html and deep-learning.html. The report is readable without JS. The URL identifies a chapter, including
 // when a visitor follows a link from the home page or uses the back button.
 const chapters = [...document.querySelectorAll('.step')];
 const chapterLinks = [...document.querySelectorAll('.index a')];
@@ -11,8 +11,9 @@ const pager = document.querySelector('.pager');
 const previous = document.querySelector('#previous');
 const next = document.querySelector('#next');
 const position = document.querySelector('#position');
-const projectLink = document.querySelector('.masthead a[href="/projet"]');
-const resultsLink = document.querySelector('.masthead a[href="/projet#resultats"]');
+const pageLink = document.querySelector('.masthead nav [aria-current]');
+// Absent on the deep learning page: the menu points to the results of the project
+const resultsLink = document.querySelector(`.masthead a[href="${location.pathname}#resultats"]`);
 let continuous = false;
 let presenting = false;
 let current = 0;
@@ -31,8 +32,8 @@ function render(moveFocus) {
   mode.hidden = presenting;
   mode.textContent = continuous ? 'Étape par étape' : 'Tout afficher';
   present.querySelector('span').textContent = presenting ? 'Quitter' : 'Présenter';
-  projectLink.setAttribute('aria-current', atResults ? 'false' : 'page');
-  resultsLink.setAttribute('aria-current', atResults ? 'location' : 'false');
+  pageLink.setAttribute('aria-current', atResults && resultsLink ? 'false' : 'page');
+  resultsLink?.setAttribute('aria-current', atResults ? 'location' : 'false');
   chapters.forEach((section, i) => {
     section.hidden = !continuous && i !== current;
     chapterLinks[i].setAttribute('aria-current', i === current ? 'step' : 'false');

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deep learning · DentVision AI</title>
+<meta name="description" content="Les trois réseaux de DentVision AI : YOLO11 pour les anomalies et les dents, un VAE pour les images inhabituelles, leurs résultats et la suite.">
+<link rel="icon" href="/app/mark.png">
+<link rel="stylesheet" href="/app/base.css">
+<link rel="stylesheet" href="/app/site.css">
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="masthead">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/app/mark.png" alt="" width="37" height="37"><b>DentVision <span>AI</span></b></a>
+    <nav aria-label="Navigation principale">
+      <a href="/">Accueil</a>
+      <a href="/projet">Parcours MLOps</a>
+      <a href="/deep-learning" aria-current="page">Deep learning</a>
+      <a href="/projet#resultats">Résultats</a>
+      <a href="/#equipe">Équipe</a>
+    </nav>
+    <a class="access" href="/app/">Espace dentiste <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+<main id="contenu">
+  <div class="wrap course">
+    <div class="heading">
+      <h1>Deep learning</h1>
+      <div class="tools">
+        <button id="mode" type="button" hidden>Tout afficher</button>
+        <button id="present" type="button" hidden>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM8 21l4-4 4 4M10 8l5 2.5-5 2.5z"/></svg>
+          <span>Présenter</span>
+        </button>
+      </div>
+    </div>
+    <div class="reader">
+      <nav class="index" aria-label="Parties de la page">
+        <a href="#reseaux"><span>01</span> Trois réseaux</a>
+        <a href="#yolo"><span>02</span> Entraîner YOLO11</a>
+        <a href="#vae"><span>03</span> Comprendre le VAE</a>
+        <a href="#controle"><span>04</span> Utiliser le VAE</a>
+        <a href="#exemple"><span>05</span> Un exemple réel</a>
+      </nav>
+      <div class="chapters">
+        <section class="step" id="reseaux" aria-labelledby="titre-1">
+          <div class="eyebrow">Partie 01 / 05 <span>·</span> Vue d’ensemble</div>
+          <h2 id="titre-1" tabindex="-1">Trois réseaux, trois questions</h2>
+          <p class="summary">Chaque radiographie importée passe dans trois réseaux de neurones. Chacun répond à une seule question.</p>
+          <div class="procedure">
+            <ol>
+              <li><b>L’image est-elle habituelle&nbsp;?</b> Un auto-encodeur variationnel (VAE) la compare aux radiographies qu’il a apprises. Il ne cherche aucune maladie.</li>
+              <li><b>Où sont les anomalies&nbsp;?</b> Un premier YOLO11s encadre les dents incluses, les caries, les caries profondes et les lésions périapicales.</li>
+              <li><b>Quelle dent est touchée&nbsp;?</b> Un deuxième YOLO11s reconnaît les 32 numéros de dents et rattache chaque anomalie à une dent.</li>
+            </ol>
+            <figure>
+              <figcaption>Les réseaux en service</figcaption>
+              <table><thead><tr><th>Réseau</th><th>Paramètres</th><th>Radios apprises</th></tr></thead>
+              <tbody>
+                <tr><th>VAE</th><td>1,9 million</td><td>430</td></tr>
+                <tr><th>YOLO11s · anomalies</th><td>9,4 millions</td><td>537</td></tr>
+                <tr><th>YOLO11s · dents</th><td>9,4 millions</td><td>462</td></tr>
+              </tbody></table>
+              <p>Le second avis de l’espace dentiste vient d’une régression logistique. Ce n’est pas du deep learning.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Les trois modèles sont chargés au démarrage de l’API et fonctionnent sur processeur. La route /detect renvoie en une seule réponse les anomalies, les numéros de dents et l’avertissement du VAE.</p>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/src/api/detector.py">src/api/detector.py <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="yolo" aria-labelledby="titre-2">
+          <div class="eyebrow">Partie 02 / 05 <span>·</span> YOLO11</div>
+          <h2 id="titre-2" tabindex="-1">Partir d’un réseau déjà entraîné</h2>
+          <p class="summary">Avec 537 radiographies, nous avons peu d’exemples pour 9,4 millions de paramètres. Nous avons donc réutilisé un réseau qui sait déjà lire des photos, puis nous l’avons adapté aux panoramiques.</p>
+          <div class="procedure">
+            <ol>
+              <li>Pour varier les images, nous modifions un peu la luminosité, l’angle, le zoom et la position. Nous n’inversons jamais la radio, car cela échangerait les côtés ou les mâchoires.</li>
+              <li>Le réseau finit par apprendre les images par cœur. L’erreur baisse encore à l’entraînement, mais remonte sur les radios de développement (Dev). Nous arrêtons après dix époques sans progrès et gardons l’époque 23.</li>
+              <li>Nous avons aussi essayé de partir de notre modèle des dents. Sur trois entraînements par version, la mAP50 moyenne passe de 0,493 à 0,487. La règle fixée avant l’essai demandait un gain de 0,02.</li>
+            </ol>
+            <figure>
+              <figcaption>Erreur de classification par époque · YOLO11s</figcaption>
+              <svg viewBox="0 0 400 214" role="img" aria-label="L’erreur d’entraînement baisse de 3,12 à 0,60. L’erreur sur Dev baisse jusqu’à 1,42 à l’époque 18, puis remonte à 1,90 à l’époque 33."><path class="rule" d="M26 178H294"/><text x="0" y="182">0</text><path class="rule" d="M26 128H294"/><text x="0" y="132">1</text><path class="rule" d="M26 78H294"/><text x="0" y="82">2</text><path class="rule" d="M26 28H294"/><text x="0" y="32">3</text><path class="mark" d="M210 14V178"/><text x="204" y="24" text-anchor="end">époque gardée</text><polyline class="fit" points="26,22 34,84 43,90 51,95 60,100 68,103 76,106 85,106 93,107 101,111 110,113 118,115 126,116 135,118 143,120 152,122 160,123 168,126 177,126 185,128 194,129 202,131 210,131 219,134 227,135 235,137 244,140 252,141 260,142 269,144 277,146 286,145 294,148"/><polyline class="held" points="26,62 34,82 43,83 51,92 60,95 68,94 76,98 85,104 93,104 101,103 110,104 118,106 126,106 135,103 143,104 152,107 160,105 168,107 177,104 185,105 194,106 202,99 210,103 219,104 227,101 235,90 244,96 252,95 260,89 269,81 277,84 286,86 294,83"/><text class="held" x="300" y="87">Dev 1,90</text><text class="fit" x="300" y="144">Entraînement</text><text class="fit" x="300" y="160">0,60</text><text x="26" y="200" text-anchor="middle">1</text><text x="101" y="200" text-anchor="middle">10</text><text x="210" y="200" text-anchor="middle">23</text><text x="294" y="200" text-anchor="middle">33</text></svg>
+              <dl class="stats">
+                <div><dt>Départ actuel · mAP50 sur Dev</dt><dd>0,493 ± 0,015</dd></div>
+                <div><dt>Départ du modèle des dents</dt><dd>0,487 ± 0,010</dd></div>
+              </dl>
+              <p class="flag">Essai refusé · modèle en service inchangé</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Images de 1&nbsp;024 pixels, lots de 8, 50 époques au plus. Luminosité ±20&nbsp;%, rotation ±3°, zoom ±20&nbsp;%, décalage 5&nbsp;%, sans symétrie ni mosaïque. La mAP50 mesure la qualité des détections pour les quatre classes. L’écart entre les deux départs reste dans la variation d’un entraînement à l’autre&nbsp;: l’essai ne montre pas de gain, il ne prouve pas que ce départ est moins bon.</p>
+            <pre><code>python -m src.models.train_yolo --experiment yolo11s-1024-teeth-init</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/configs/yolo_experiments.yaml">configs/yolo_experiments.yaml <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="vae" aria-labelledby="titre-3">
+          <div class="eyebrow">Partie 03 / 05 <span>·</span> Auto-encodeur variationnel</div>
+          <h2 id="titre-3" tabindex="-1">Résumer une radio, puis la redessiner</h2>
+          <p class="summary">Le VAE résume chaque radiographie en 32 nombres, puis la redessine à partir de ce résumé. Il n’a appris que des panoramiques à l’endroit. S’il redessine mal une image, c’est qu’elle ne leur ressemble pas.</p>
+          <div class="procedure">
+            <ol>
+              <li>L’encodeur réduit les 32&nbsp;768 pixels de l’image à 32 variables. Pour chacune, il donne une moyenne μ et une variance σ².</li>
+              <li>Pendant l’entraînement, nous tirons un nombre au hasard autour de chaque moyenne. Le décodeur redessine la radio à partir de ces 32 nombres.</li>
+              <li>La perte additionne deux termes. Le premier mesure l’écart entre la radio et sa copie. Le second, la divergence KL, range les résumés autour d’une même loi normale, ce qui permet de comparer leurs distances.</li>
+            </ol>
+            <figure>
+              <figcaption>Le trajet d’une image dans le VAE</figcaption>
+              <svg class="flow" viewBox="0 0 400 168" role="img" aria-label="La radio passe dans l’encodeur, devient 32 nombres, puis le décodeur la redessine. L’écart entre la radio et sa copie donne l’erreur."><rect x="1" y="34" width="66" height="40" rx="4"/><path d="M11 48q23 24 46 0M17 45q17 16 34 0"/><rect x="333" y="34" width="66" height="40" rx="4"/><path d="M343 48q23 24 46 0M349 45q17 16 34 0"/><path class="net" d="M84 24 164 42V66L84 84ZM316 24 236 42V66L316 84Z"/><g class="code"><circle cx="200" cy="36" r="4"/><circle cx="200" cy="48" r="4"/><circle cx="200" cy="60" r="4"/><circle cx="200" cy="72" r="4"/></g><path d="M34 118v14h332v-14"/><text x="34" y="96">Radio</text><text x="124" y="104">Encodeur</text><text x="200" y="96">32</text><text x="200" y="111">nombres</text><text x="276" y="104">Décodeur</text><text x="366" y="96">Copie</text><text x="200" y="154">écart = erreur de reconstruction</text></svg>
+              <dl class="stats">
+                <div><dt>Radios pour apprendre</dt><dd>430</dd></div>
+                <div><dt>Radios pour régler les limites</dt><dd>107</dd></div>
+                <div><dt>Époque gardée</dt><dd>17 / 25</dd></div>
+              </dl>
+              <p>L’entraînement prend environ deux minutes sur un processeur.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>La perte vaut ‖x − x̂‖² / (2σ²) + KL, avec σ fixé à 0,1. Ce réglage joue le rôle du β d’un β-VAE&nbsp;: il équilibre la fidélité de la copie et l’organisation des résumés. L’encodeur et le décodeur ont quatre couches de convolution chacun.</p>
+            <pre><code>python -m src.models.vae train --mlflow</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/src/models/vae.py">src/models/vae.py <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="controle" aria-labelledby="titre-4">
+          <div class="eyebrow">Partie 04 / 05 <span>·</span> VAE dans l’application</div>
+          <h2 id="titre-4" tabindex="-1">Prévenir quand l’image est inhabituelle</h2>
+          <p class="summary">YOLO ne dit pas si une image sort de ce qu’il a appris. Le VAE sert de contrôle à l’entrée&nbsp;: il prévient le dentiste que les résultats peuvent être faux.</p>
+          <div class="procedure">
+            <ol>
+              <li>À chaque import, l’API calcule l’erreur de reconstruction et la distance du résumé aux radios connues. Cinq mesures simples complètent le VAE, dont la luminosité, le contraste et la netteté.</li>
+              <li>Si un score dépasse sa limite, un avertissement s’affiche avec la raison. Les détections restent visibles et rien n’est bloqué.</li>
+              <li>Nous avons réglé les limites sur 107 radios gardées à part, jamais sur Dev. Réunis, les trois scores signalent au plus 5&nbsp;% de ces radios.</li>
+            </ol>
+            <figure>
+              <figcaption>Images signalées parmi 140 radios Dev</figcaption>
+              <table><thead><tr><th>Modification</th><th>VAE</th><th>Mesures</th><th>Les deux</th></tr></thead>
+              <tbody>
+                <tr><th>À l’envers</th><td>98&nbsp;%</td><td>3&nbsp;%</td><td>98&nbsp;%</td></tr>
+                <tr><th>Tournée de 15°</th><td>100&nbsp;%</td><td>6&nbsp;%</td><td>100&nbsp;%</td></tr>
+                <tr><th>Assombrie de 40&nbsp;%</th><td>11&nbsp;%</td><td>100&nbsp;%</td><td>100&nbsp;%</td></tr>
+                <tr><th>Bruitée</th><td>4&nbsp;%</td><td>100&nbsp;%</td><td>100&nbsp;%</td></tr>
+                <tr><th>Floue</th><td>6&nbsp;%</td><td>29&nbsp;%</td><td>31&nbsp;%</td></tr>
+                <tr class="chosen"><th>Sans modification</th><td>6&nbsp;%</td><td>3&nbsp;%</td><td>7&nbsp;%</td></tr>
+              </tbody></table>
+              <p class="flag">7&nbsp;% des radios normales sont signalées à tort</p>
+              <p>Le VAE voit les changements de contenu, les mesures simples voient les changements d’exposition. Toutes ces modifications sont simulées.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Prometheus compte les avertissements par raison, sans conserver l’image. Le VAE ne peut pas chercher les maladies&nbsp;: toutes ses radios d’apprentissage portent au moins une anomalie.</p>
+            <pre><code>python -m src.models.vae check --images data/processed/yolo_dataset/images/dev</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/docs/09-IMPLEMENTATION.md">docs/09-IMPLEMENTATION.md <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <section class="step" id="exemple" aria-labelledby="titre-5">
+          <div class="eyebrow">Partie 05 / 05 <span>·</span> Exemple réel</div>
+          <h2 id="titre-5" tabindex="-1">La même radio, à l’endroit puis à l’envers</h2>
+          <p class="summary">Nous avons envoyé la même radio deux fois à l’application. Un expert y avait noté trois dents incluses et une carie.</p>
+          <div class="procedure pair">
+            <figure>
+              <figcaption>À l’endroit</figcaption>
+              <svg class="mouth" viewBox="0 0 400 208" role="img" aria-label="Dessin de la mâchoire. YOLO encadre les dents 18, 28 et 38. La carie de la dent 17 est manquée."><rect class="film" width="400" height="208" rx="8"/><path class="teeth" d="M178.2,105.7 Q185.3,102.1 192.4,105.7 Q196.3,88.9 188.8,45.7 Q185.3,43.3 181.7,45.7 Q174.3,88.9 178.2,105.7ZM163.6,104.2 Q169.8,100.7 175.9,104.2 Q179.3,87.9 172.9,46.1 Q169.8,43.8 166.7,46.1 Q160.2,87.9 163.6,104.2ZM148.3,105.3 Q155.5,101.7 162.6,105.3 Q166.6,88.5 159.1,45.5 Q155.5,43.1 151.9,45.5 Q144.4,88.5 148.3,105.3ZM136.8,105.7 Q144.5,102.1 152.3,105.7 Q156.5,88.8 148.4,45.3 Q144.5,42.8 140.7,45.3 Q132.5,88.8 136.8,105.7ZM123.1,107.6 Q131.3,104.2 139.4,107.6 Q143.9,91.6 135.4,50.5 Q131.3,48.2 127.2,50.5 Q118.6,91.6 123.1,107.6ZM103.2,108.0 Q113.6,104.6 123.9,108.0 Q129.6,91.9 118.8,50.5 Q113.6,48.2 108.4,50.5 Q97.5,91.9 103.2,108.0ZM82.3,104.8 Q92.8,101.2 103.4,104.8 Q109.2,87.9 98.1,44.2 Q92.8,41.8 87.6,44.2 Q76.5,87.9 82.3,104.8ZM69.2,66.1 Q77.9,63.9 86.6,66.1 Q91.4,55.9 82.2,29.7 Q77.9,28.2 73.5,29.7 Q64.4,55.9 69.2,66.1ZM196.9,103.4 Q203.9,99.7 210.9,103.4 Q214.8,86.4 207.4,42.7 Q203.9,40.3 200.4,42.7 Q193.0,86.4 196.9,103.4ZM213.2,101.5 Q219.5,97.8 225.8,101.5 Q229.2,84.4 222.6,40.4 Q219.5,38.0 216.3,40.4 Q209.7,84.4 213.2,101.5ZM226.8,103.4 Q233.6,99.5 240.3,103.4 Q244.0,85.1 236.9,38.1 Q233.6,35.5 230.2,38.1 Q223.1,85.1 226.8,103.4ZM238.5,103.6 Q245.8,99.8 253.1,103.6 Q257.1,85.9 249.4,40.4 Q245.8,37.9 242.1,40.4 Q234.5,85.9 238.5,103.6ZM252.2,103.8 Q259.6,100.4 267.0,103.8 Q271.0,87.8 263.3,46.5 Q259.6,44.2 255.9,46.5 Q248.1,87.8 252.2,103.8ZM267.3,103.6 Q277.9,100.1 288.5,103.6 Q294.3,87.4 283.2,45.7 Q277.9,43.4 272.6,45.7 Q261.5,87.4 267.3,103.6ZM287.7,100.8 Q300.0,97.3 312.3,100.8 Q319.1,84.4 306.2,42.1 Q300.0,39.8 293.8,42.1 Q280.9,84.4 287.7,100.8ZM298.7,76.4 Q312.6,74.2 326.5,76.4 Q334.2,66.1 319.6,39.6 Q312.6,38.1 305.7,39.6 Q291.1,66.1 298.7,76.4ZM207.1,107.8 Q212.2,111.1 217.3,107.8 Q220.1,123.1 214.7,162.3 Q212.2,164.5 209.7,162.3 Q204.4,123.1 207.1,107.8ZM219.0,107.2 Q225.3,110.7 231.5,107.2 Q234.9,123.6 228.4,165.9 Q225.3,168.2 222.1,165.9 Q215.6,123.6 219.0,107.2ZM233.9,108.0 Q240.8,111.5 247.8,108.0 Q251.6,124.3 244.3,166.3 Q240.8,168.6 237.4,166.3 Q230.1,124.3 233.9,108.0ZM247.9,109.7 Q255.2,112.7 262.4,109.7 Q266.4,123.9 258.8,160.6 Q255.2,162.7 251.5,160.6 Q243.9,123.9 247.9,109.7ZM264.6,107.2 Q279.9,110.4 295.2,107.2 Q303.6,122.5 287.5,161.9 Q279.9,164.1 272.3,161.9 Q256.2,122.5 264.6,107.2ZM289.9,100.8 Q305.3,104.0 320.6,100.8 Q329.1,115.5 312.9,153.3 Q305.3,155.4 297.6,153.3 Q281.5,115.5 289.9,100.8ZM323.4,92.8 Q338.8,94.9 354.3,92.8 Q362.8,102.5 346.6,127.4 Q338.8,128.7 331.1,127.4 Q314.9,102.5 323.4,92.8ZM194.2,108.6 Q199.6,112.0 204.9,108.6 Q207.9,124.2 202.3,164.2 Q199.6,166.4 196.9,164.2 Q191.3,124.2 194.2,108.6ZM171.2,109.5 Q177.4,112.9 183.5,109.5 Q186.9,125.3 180.4,165.9 Q177.4,168.2 174.3,165.9 Q167.8,125.3 171.2,109.5ZM156.4,108.2 Q163.5,112.0 170.5,108.2 Q174.4,125.7 167.0,170.7 Q163.5,173.2 160.0,170.7 Q152.6,125.7 156.4,108.2ZM142.1,110.3 Q149.4,113.9 156.7,110.3 Q160.7,126.8 153.0,169.3 Q149.4,171.6 145.7,169.3 Q138.0,126.8 142.1,110.3ZM126.1,112.0 Q133.6,115.1 141.0,112.0 Q145.1,126.4 137.3,163.6 Q133.6,165.6 129.8,163.6 Q122.0,126.4 126.1,112.0ZM87.8,110.1 Q103.3,113.2 118.7,110.1 Q127.2,124.5 111.0,161.7 Q103.3,163.7 95.6,161.7 Q79.4,124.5 87.8,110.1ZM58.7,100.8 Q74.8,103.9 91.0,100.8 Q99.9,115.1 82.9,151.8 Q74.8,153.8 66.8,151.8 Q49.8,115.1 58.7,100.8Z"/><rect class="hit" x="62" y="31" width="44" height="38" rx="3"/><rect class="hit" x="279" y="34" width="56" height="45" rx="3"/><rect class="hit" x="312" y="90" width="51" height="38" rx="3"/><rect class="miss" x="75" y="51" width="33" height="55" rx="3"/><text x="84" y="26" text-anchor="middle">18</text><text x="307" y="29" text-anchor="middle">28</text><text x="369" y="113" text-anchor="start">38</text><text x="67" y="83" text-anchor="end">17</text><text x="67" y="96" text-anchor="end">manquée</text></svg>
+              <dl class="stats">
+                <div><dt>Erreur du VAE · limite 0,025</dt><dd>0,009</dd></div>
+                <div><dt>Réponse de YOLO</dt><dd>3 dents incluses</dd></div>
+                <div><dt>Anomalies de l’expert retrouvées</dt><dd>3 / 4</dd></div>
+              </dl>
+              <p class="flag ok">Image acceptée par le VAE</p>
+              <p>Les trois numéros de dents sont justes. YOLO manque la carie de la dent 17.</p>
+            </figure>
+            <figure>
+              <figcaption>À l’envers</figcaption>
+              <svg class="mouth" viewBox="0 0 400 208" role="img" aria-label="La même mâchoire retournée. Les quatre anomalies sont manquées et YOLO encadre une dent que l’expert n’avait pas annotée."><rect class="film" width="400" height="208" rx="8"/><g transform="rotate(180 200 104.0)"><path class="teeth" d="M178.2,105.7 Q185.3,102.1 192.4,105.7 Q196.3,88.9 188.8,45.7 Q185.3,43.3 181.7,45.7 Q174.3,88.9 178.2,105.7ZM163.6,104.2 Q169.8,100.7 175.9,104.2 Q179.3,87.9 172.9,46.1 Q169.8,43.8 166.7,46.1 Q160.2,87.9 163.6,104.2ZM148.3,105.3 Q155.5,101.7 162.6,105.3 Q166.6,88.5 159.1,45.5 Q155.5,43.1 151.9,45.5 Q144.4,88.5 148.3,105.3ZM136.8,105.7 Q144.5,102.1 152.3,105.7 Q156.5,88.8 148.4,45.3 Q144.5,42.8 140.7,45.3 Q132.5,88.8 136.8,105.7ZM123.1,107.6 Q131.3,104.2 139.4,107.6 Q143.9,91.6 135.4,50.5 Q131.3,48.2 127.2,50.5 Q118.6,91.6 123.1,107.6ZM103.2,108.0 Q113.6,104.6 123.9,108.0 Q129.6,91.9 118.8,50.5 Q113.6,48.2 108.4,50.5 Q97.5,91.9 103.2,108.0ZM82.3,104.8 Q92.8,101.2 103.4,104.8 Q109.2,87.9 98.1,44.2 Q92.8,41.8 87.6,44.2 Q76.5,87.9 82.3,104.8ZM69.2,66.1 Q77.9,63.9 86.6,66.1 Q91.4,55.9 82.2,29.7 Q77.9,28.2 73.5,29.7 Q64.4,55.9 69.2,66.1ZM196.9,103.4 Q203.9,99.7 210.9,103.4 Q214.8,86.4 207.4,42.7 Q203.9,40.3 200.4,42.7 Q193.0,86.4 196.9,103.4ZM213.2,101.5 Q219.5,97.8 225.8,101.5 Q229.2,84.4 222.6,40.4 Q219.5,38.0 216.3,40.4 Q209.7,84.4 213.2,101.5ZM226.8,103.4 Q233.6,99.5 240.3,103.4 Q244.0,85.1 236.9,38.1 Q233.6,35.5 230.2,38.1 Q223.1,85.1 226.8,103.4ZM238.5,103.6 Q245.8,99.8 253.1,103.6 Q257.1,85.9 249.4,40.4 Q245.8,37.9 242.1,40.4 Q234.5,85.9 238.5,103.6ZM252.2,103.8 Q259.6,100.4 267.0,103.8 Q271.0,87.8 263.3,46.5 Q259.6,44.2 255.9,46.5 Q248.1,87.8 252.2,103.8ZM267.3,103.6 Q277.9,100.1 288.5,103.6 Q294.3,87.4 283.2,45.7 Q277.9,43.4 272.6,45.7 Q261.5,87.4 267.3,103.6ZM287.7,100.8 Q300.0,97.3 312.3,100.8 Q319.1,84.4 306.2,42.1 Q300.0,39.8 293.8,42.1 Q280.9,84.4 287.7,100.8ZM298.7,76.4 Q312.6,74.2 326.5,76.4 Q334.2,66.1 319.6,39.6 Q312.6,38.1 305.7,39.6 Q291.1,66.1 298.7,76.4ZM207.1,107.8 Q212.2,111.1 217.3,107.8 Q220.1,123.1 214.7,162.3 Q212.2,164.5 209.7,162.3 Q204.4,123.1 207.1,107.8ZM219.0,107.2 Q225.3,110.7 231.5,107.2 Q234.9,123.6 228.4,165.9 Q225.3,168.2 222.1,165.9 Q215.6,123.6 219.0,107.2ZM233.9,108.0 Q240.8,111.5 247.8,108.0 Q251.6,124.3 244.3,166.3 Q240.8,168.6 237.4,166.3 Q230.1,124.3 233.9,108.0ZM247.9,109.7 Q255.2,112.7 262.4,109.7 Q266.4,123.9 258.8,160.6 Q255.2,162.7 251.5,160.6 Q243.9,123.9 247.9,109.7ZM264.6,107.2 Q279.9,110.4 295.2,107.2 Q303.6,122.5 287.5,161.9 Q279.9,164.1 272.3,161.9 Q256.2,122.5 264.6,107.2ZM289.9,100.8 Q305.3,104.0 320.6,100.8 Q329.1,115.5 312.9,153.3 Q305.3,155.4 297.6,153.3 Q281.5,115.5 289.9,100.8ZM323.4,92.8 Q338.8,94.9 354.3,92.8 Q362.8,102.5 346.6,127.4 Q338.8,128.7 331.1,127.4 Q314.9,102.5 323.4,92.8ZM194.2,108.6 Q199.6,112.0 204.9,108.6 Q207.9,124.2 202.3,164.2 Q199.6,166.4 196.9,164.2 Q191.3,124.2 194.2,108.6ZM171.2,109.5 Q177.4,112.9 183.5,109.5 Q186.9,125.3 180.4,165.9 Q177.4,168.2 174.3,165.9 Q167.8,125.3 171.2,109.5ZM156.4,108.2 Q163.5,112.0 170.5,108.2 Q174.4,125.7 167.0,170.7 Q163.5,173.2 160.0,170.7 Q152.6,125.7 156.4,108.2ZM142.1,110.3 Q149.4,113.9 156.7,110.3 Q160.7,126.8 153.0,169.3 Q149.4,171.6 145.7,169.3 Q138.0,126.8 142.1,110.3ZM126.1,112.0 Q133.6,115.1 141.0,112.0 Q145.1,126.4 137.3,163.6 Q133.6,165.6 129.8,163.6 Q122.0,126.4 126.1,112.0ZM87.8,110.1 Q103.3,113.2 118.7,110.1 Q127.2,124.5 111.0,161.7 Q103.3,163.7 95.6,161.7 Q79.4,124.5 87.8,110.1ZM58.7,100.8 Q74.8,103.9 91.0,100.8 Q99.9,115.1 82.9,151.8 Q74.8,153.8 66.8,151.8 Q49.8,115.1 58.7,100.8Z"/><rect class="miss" x="63" y="28" width="44" height="44" rx="3"/><rect class="miss" x="287" y="38" width="48" height="39" rx="3"/><rect class="miss" x="312" y="89" width="50" height="39" rx="3"/><rect class="miss" x="75" y="51" width="33" height="55" rx="3"/><rect class="wrong" x="246" y="46" width="27" height="60" rx="3"/></g><text x="141" y="194" text-anchor="middle">fausse alerte</text><text x="200" y="21" text-anchor="middle">4 anomalies manquées</text></svg>
+              <dl class="stats">
+                <div><dt>Erreur du VAE · limite 0,025</dt><dd>0,064</dd></div>
+                <div><dt>Réponse de YOLO</dt><dd>1 lésion périapicale</dd></div>
+                <div><dt>Anomalies de l’expert retrouvées</dt><dd>0 / 4</dd></div>
+              </dl>
+              <p class="flag">Image signalée par le VAE</p>
+              <p>YOLO invente une lésion (confiance 0,52). Sans le VAE, rien n’alerterait le dentiste.</p>
+            </figure>
+          </div>
+          <details>
+            <summary>Procédure technique</summary>
+            <p>Les réponses viennent de la route /detect avec les modèles en service. Le dessin reprend la position des dents d’une radio DENTEX (train_103), sans la montrer. Cet exemple aide à comprendre, il ne mesure pas la qualité du VAE&nbsp;: pour cela, voir les 140 radios de la partie 04.</p>
+            <pre><code>curl -F file=@radio.png http://localhost:8000/detect</code></pre>
+            <a class="link" href="https://github.com/zouloulou75/dentvision-ai/blob/main/src/api/main.py">src/api/main.py <span aria-hidden="true">↗</span></a>
+          </details>
+        </section>
+        <nav class="pager" aria-label="Changer de partie" hidden>
+          <button type="button" id="previous"><span aria-hidden="true">←</span> Précédente</button>
+          <span id="position" aria-live="polite"></span>
+          <button class="cta" type="button" id="next"><b>Suivante</b> <span aria-hidden="true">→</span></button>
+        </nav>
+      </div>
+    </div>
+  </div>
+
+  <section id="resultats" class="results" aria-labelledby="titre-resultats">
+    <div class="wrap">
+      <div>
+        <a id="return-step" class="link" hidden href="#exemple">← Retour aux parties</a>
+        <p class="eyebrow">Résultats expliqués</p>
+        <h2 id="titre-resultats" tabindex="-1">Pourquoi les caries résistent</h2>
+        <p>Sur les 46 radios réservées, la mAP50 atteint <b>0,478</b> pour un objectif de 0,80. C’est la moyenne des quatre AP50 du tableau.</p>
+        <p>Le nombre d’exemples n’explique pas tout. Le réseau a appris avec trois fois plus de caries que de dents incluses. Il ne retrouve pourtant que 40&nbsp;% des caries, contre 90&nbsp;% des dents incluses.</p>
+        <p>Notre hypothèse&nbsp;: une dent incluse se reconnaît à sa forme et à sa position. Une carie est un détail dans une dent, et la dent entière ne mesure qu’environ 77 pixels à l’entrée du réseau.</p>
+      </div>
+      <div>
+        <table>
+          <caption>Exemples appris et résultats sur les 46 panoramiques</caption>
+          <thead><tr><th>Anomalie</th><th>Exemples</th><th>Rappel</th><th>AP50</th></tr></thead>
+          <tbody>
+            <tr><th>Dent incluse</th><td>497</td><td><meter min="0" max="100" value="90" aria-label="Rappel"></meter>90&nbsp;%</td><td>0,810</td></tr>
+            <tr><th>Carie profonde</th><td>450</td><td><meter min="0" max="100" value="56" aria-label="Rappel"></meter>56&nbsp;%</td><td>0,443</td></tr>
+            <tr><th>Carie</th><td>1&nbsp;681</td><td><meter min="0" max="100" value="40" aria-label="Rappel"></meter>40&nbsp;%</td><td>0,378</td></tr>
+            <tr><th>Lésion périapicale</th><td>124</td><td><meter min="0" max="100" value="28" aria-label="Rappel"></meter>28&nbsp;%</td><td>0,280</td></tr>
+          </tbody>
+        </table>
+        <p>Les deux types de caries se confondent aussi. En gardant même les détections peu sûres, 50 des 125 caries profondes de Dev sont classées en carie simple, et 56 sont bien classées. Le score des lésions périapicales reste très incertain avec neuf cas.</p>
+        <a class="link" href="/projet#resultats">Rappel et précision par anomalie <span aria-hidden="true">→</span></a>
+      </div>
+    </div>
+    <div class="wrap" id="essais">
+      <div>
+        <p class="eyebrow">Deux essais, avec la règle écrite avant</p>
+        <h2>Ce que nous avons vérifié</h2>
+        <p><b>Un VAE ou un auto-encodeur simple&nbsp;?</b> Sur neuf modifications simulées, le VAE seul signale 57,1&nbsp;% des images et l’auto-encodeur 56,0&nbsp;%. Les fausses alertes sont proches&nbsp;: 7,6&nbsp;% et 7,4&nbsp;%. Il fallait 2 points d’écart pour justifier le VAE. Un auto-encodeur aurait donc suffi. Le VAE reste en service, car le remplacer n’améliorerait pas l’alerte.</p>
+        <p><b>Regarder chaque dent de près&nbsp;?</b> Un ResNet18 pré-entraîné reçoit chaque dent découpée. Sur 739 dents de Dev, sa macro-F1 atteint 0,715, contre 0,556 pour le second avis actuel.</p>
+        <p>Notre règle le refuse pourtant. Elle interdit de perdre plus de 5 points de rappel sur une anomalie, et il en perd 33 sur les lésions périapicales.</p>
+      </div>
+      <div>
+        <table>
+          <caption>Second avis actuel et ResNet18, sur les 739 dents de Dev</caption>
+          <thead><tr><th>Anomalie</th><th>Rappel actuel</th><th>Rappel ResNet18</th><th>Précision actuelle</th><th>Précision ResNet18</th></tr></thead>
+          <tbody>
+            <tr><th>Dent incluse</th><td>99&nbsp;%</td><td>98&nbsp;%</td><td>68&nbsp;%</td><td>90&nbsp;%</td></tr>
+            <tr><th>Carie profonde</th><td>51&nbsp;%</td><td>55&nbsp;%</td><td>38&nbsp;%</td><td>64&nbsp;%</td></tr>
+            <tr><th>Carie</th><td>57&nbsp;%</td><td>89&nbsp;%</td><td>88&nbsp;%</td><td>88&nbsp;%</td></tr>
+            <tr><th>Lésion périapicale</th><td>80&nbsp;%</td><td>47&nbsp;%</td><td>18&nbsp;%</td><td>44&nbsp;%</td></tr>
+          </tbody>
+        </table>
+        <p>Le second avis signale 111 lésions périapicales pour 25 réelles. ResNet18 en signale 29&nbsp;: il en manque plus, mais se trompe moins souvent. Ses chiffres sont la moyenne de trois entraînements.</p>
+        <p>Des dents réduites à 77 pixels donnent le même score sur Train (0,760 contre 0,763). Le manque de détail n’explique donc pas la confusion entre anomalies.</p>
+        <p>Les dents découpées sont celles marquées par les experts. Cet essai ne dit rien des lésions que YOLO ne trouve pas.</p>
+      </div>
+    </div>
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">La suite</p>
+        <h2>Ce que nous devons faire maintenant</h2>
+        <p>Ces quatre points restent à faire. Nous écrirons la règle de décision avant chaque essai, comme pour YOLO.</p>
+        <p>Les 46 radios de l’évaluation finale ne serviront pas à choisir un modèle.</p>
+      </div>
+      <div class="procedure">
+        <ol>
+          <li><b>Corriger ResNet18 sur les lésions périapicales</b> Nous réglerons son seuil sur Train, puis nous le mesurerons sur des radios nouvelles, avec les dents trouvées par notre modèle et non par les experts.</li>
+          <li><b>Annoter plus de lésions périapicales</b> 124 exemples pour apprendre et 9 pour évaluer ne suffisent pas.</li>
+          <li><b>Tester le VAE sur un autre appareil</b> Il nous faut de vraies radios d’une autre source pour connaître les alertes utiles et les fausses alertes.</li>
+          <li><b>Choisir le seuil avec un dentiste</b> Il faut décider combien de fausses alertes sont acceptables pour manquer moins de lésions.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <p><b>DentVision AI</b> est un prototype de recherche, pas un dispositif médical.</p>
+    <a href="https://github.com/zouloulou75/dentvision-ai">Code source <span aria-hidden="true">↗</span></a>
+    <p>TEK-UP 2026 &nbsp; / &nbsp; Données d’apprentissage <a href="https://arxiv.org/abs/2305.19112">DENTEX</a> (Hamamci et al., 2023), CC BY-NC-SA 4.0 &nbsp; / &nbsp; Ultralytics YOLO11 et code du projet, AGPL-3.0</p>
+  </div>
+</footer>
+<script src="/app/projet.js"></script>
+</body>
+</html>
