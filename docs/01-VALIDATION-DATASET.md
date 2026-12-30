@@ -4,7 +4,7 @@
 | Question | Statut | Preuve |
 |---|---|---|
 | Sujet DentVision AI approuvé ? | **Oui**, validé par l'enseignant | décision D001 (`docs/08`) |
-| DENTEX conforme aux critères dataset du guide ? | **Non établi** : volume tabulaire atteint (3 529 lignes d'entraînement + 182 de validation) mais lignes non indépendantes et aucune métadonnée d'acquisition ; licence à confirmer | `reports/dentex_audit.md`, `reports/dataset_inventory.csv` |
+| DENTEX conforme aux critères dataset du guide ? | **Non établi** : volume tabulaire atteint (3 529 lignes d'entraînement + 182 de validation) mais lignes non indépendantes et aucune métadonnée d'acquisition ; licence vérifiée (CC BY-NC-SA 4.0, `docs/14-LICENCES.md`) | `reports/dentex_audit.md`, `reports/dataset_inventory.csv` |
 | Validation clinique ? | **Aucune** : prototype de recherche, pas un dispositif médical ; aucune performance clinique revendiquée | — |
 
 L'approbation du sujet ne vaut ni conformité du dataset ni validation clinique.
@@ -33,7 +33,7 @@ L'approbation du sujet ne vaut ni conformité du dataset ni validation clinique.
 - **B — Validation refusée** : sélectionner un dataset tabulaire médical conforme pour le projet noté ; réaliser éventuellement une démo de vision séparée.
 
 ## Checklist d'audit après téléchargement
-- [ ] Vérifier licence et citation obligatoire
+- [x] Vérifier licence et citation obligatoire — CC BY-NC-SA 4.0, deux articles à citer (`docs/14-LICENCES.md`, D014)
 - [x] Inspecter structure des archives
 - [x] Compter images et annotations par split (entraînement, validation, test)
 - [x] Mesurer distribution des classes
