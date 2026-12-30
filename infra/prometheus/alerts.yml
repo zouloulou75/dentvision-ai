@@ -1,0 +1,9 @@
+groups:
+  - name: dentvision
+    rules:
+      - alert: VersionHorsLigne
+        expr: up{job="dentvision-api"} == 0
+        for: 15s
+        labels: {severity: critical}
+        annotations:
+          summary: "La version {{ $labels.version }} de l'API ne répond plus"

@@ -230,7 +230,7 @@ Hypothese : le detecteur d'anomalies apprend mieux s'il part de notre modele qui
 
 Le tableau de bord montre l'etat de l'API et des modeles, les requetes par minute, le temps de reponse (95e centile), les refus et erreurs, les anomalies par type, le nombre moyen d'anomalies par radio et la confiance moyenne de YOLO. Ces deux derniers graphiques donnent un premier signal de changement, pas un test statistique de derive (section suivante). Les totaux sont estimes par Prometheus et peuvent differer de quelques unites du nombre exact.
 
-Les ports ne sont ouverts que sur la machine locale. Avant tout deploiement partage, ajouter une authentification a Grafana et ne pas exposer `/metrics`. Il n'y a pas encore d'alerte automatique.
+Les ports ne sont ouverts que sur la machine locale. Avant tout deploiement partage, ajouter une authentification a Grafana et ne pas exposer `/metrics`. Une alerte, `VersionHorsLigne` (`infra/prometheus/alerts.yml`), se declenche quand une version de l'API ne repond plus depuis 15 s. Elle s'affiche sur http://localhost:9090/alerts, sans envoyer de message. Pour la montrer : `docker compose stop green`, attendre environ 40 s, puis `docker compose start green`.
 
 Le tableau de bord se modifie dans `infra/grafana/dashboards/dentvision-api.json`, puis `docker compose restart grafana`.
 
