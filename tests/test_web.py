@@ -45,11 +45,25 @@ def test_each_page_and_its_links_answer(client, path):
     page = client.get(path)
     assert "pas un dispositif médical" in page.text
     links = set(re.findall(r'(?:href|src)="([^":]+)"', page.text))
-    assert {"/", "/projet", "/deep-learning", "/app/"} <= links
+    assert {"/", "/projet", "/deep-learning", "/presentation", "/app/"} <= links
     for link in links:
         file = client.get(urljoin(path, link))
         assert file.status_code == 200, link
         assert file.headers["cache-control"] == "no-cache"
+
+
+def test_the_presentation_and_its_files_answer(client):
+    page = client.get("/presentation")
+    assert str(page.url).endswith("/app/presentation/")  # its links are relative
+    assert "pas un dispositif médical" in page.text
+    files = set(re.findall(r'(?:href|src)="([^":]+)"', page.text))
+    assert "/" in files
+    for script in ("decor.js", "scenes.js", "stations.js", "style.css"):
+        text = client.get(f"/app/presentation/{script}").text
+        files |= set(re.findall(r"captures/[\w-]+\.\w+|\.\./\w+/[\w-]+\.\w+", text))
+    assert len(files) > 19
+    for name in files:
+        assert client.get(urljoin(str(page.url), name)).status_code == 200, name
 
 
 def test_radiographs_are_analysed_one_at_a_time(client, monkeypatch):

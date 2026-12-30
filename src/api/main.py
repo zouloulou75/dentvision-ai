@@ -13,8 +13,8 @@ and also answers 503 without weights.
 then answers like ``/predict``. The tooth number comes from ``/detect`` when the
 numbering weights are installed, and the user can always correct it.
 Web pages (src/api/web): ``/`` presents the idea and the team, ``/projet`` the project,
-``/deep-learning`` the neural networks, and ``/app/`` is the tool that uses these
-endpoints.
+``/deep-learning`` the neural networks, ``/presentation`` tells the whole story in
+scenes, and ``/app/`` is the tool that uses these endpoints.
 
 Radiographs are analysed one at a time: a large one takes up to 1 GB of memory, so a
 few together would stop the API. The next ones wait for their turn; when too many wait,
@@ -36,7 +36,7 @@ import joblib
 import pandas as pd
 from anyio import CapacityLimiter, to_thread
 from fastapi import FastAPI, File, Form, HTTPException, Query, Response, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
@@ -239,6 +239,11 @@ def deep_learning() -> FileResponse:
     return FileResponse(
         WEB / "deep-learning.html", headers={"Cache-Control": "no-cache"}
     )
+
+
+@app.get("/presentation", include_in_schema=False)
+def presentation() -> RedirectResponse:
+    return RedirectResponse("/app/presentation/")
 
 
 @app.get("/health")
