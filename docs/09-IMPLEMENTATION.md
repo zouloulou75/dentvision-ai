@@ -151,10 +151,11 @@ Un reentrainement local ecrase `models/tabular/model.joblib` : `dvc status` le s
 Envoie de 1 a 1 000 dents en une requete : `{"items": [{"features": {...}}, {"features": {...}}]}`, avec les memes variables que `/predict`. Les reponses sont dans le meme ordre. Si une dent est invalide, tout le lot est refuse (HTTP 422) avec le numero (a partir de 0) et les erreurs de chaque dent concernee : aucune reponse partielle ne passe inapercue.
 
 ## Site web
-L'API sert quatre pages (`src/api/web/` : HTML, CSS et JavaScript, sans dependance a installer) :
+L'API sert cinq pages (`src/api/web/` : HTML, CSS et JavaScript, sans dependance a installer) :
 - http://localhost:8000/ presente l'idee et l'equipe ;
 - http://localhost:8000/projet presente les donnees, les modeles, les resultats et les limites ;
 - http://localhost:8000/deep-learning explique les trois reseaux (YOLO11 anomalies, YOLO11 dents, VAE), leurs resultats et la suite ;
+- http://localhost:8000/presentation raconte le projet en 25 etapes animees ; la radio y est dessinee, aucune image DENTEX n'est publiee ;
 - http://localhost:8000/app/ est l'espace dentiste.
 
 Dans l'espace dentiste :

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Présentation · DentVision AI</title>
+<meta name="description" content="L’histoire de DentVision AI en 25 étapes, du lancement aux résultats : données, entraînements, chaîne MLOps, YOLO, VAE et essais.">
+<link rel="icon" href="/app/mark.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="scene" aria-hidden="true">
+  <svg id="monde" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg>
+  <div id="reperes"></div>
+  <div id="panneau"></div>
+  <div id="tampon"></div>
+</div>
+<header>
+  <a href="/"><img src="/app/mark.png" alt="" width="30" height="30"><strong>DentVision <span>AI</span></strong></a>
+  <small><span>Molette ou clic : avancer. </span>Prototype de recherche, pas un dispositif médical.</small>
+  <a class="sortie" href="/">Retour au site</a>
+</header>
+<main id="fiche" aria-live="polite"></main>
+<nav id="frise" aria-label="Étapes du projet"></nav>
+<div id="bulle" role="status"></div>
+<dialog id="visionneuse"><div class="barre-titre"><b></b><button type="button">Fermer</button></div><div class="contenu"></div></dialog>
+<noscript><p>Cette présentation a besoin de JavaScript. Les mêmes résultats sont dans les pages <a href="/projet">Parcours MLOps</a> et <a href="/deep-learning">Deep learning</a>.</p></noscript>
+<script src="donnees.js"></script>
+<script src="decor.js"></script>
+<script src="stations.js"></script>
+<script src="scenes.js"></script>
+<script src="moteur.js"></script>
+</body>
+</html>
