@@ -40,12 +40,12 @@ def ask(client, **changes):
     return client.post("/second-opinion", files=files, data={**REGION, **changes})
 
 
-@pytest.mark.parametrize("path", ["/", "/projet", "/app/"])
+@pytest.mark.parametrize("path", ["/", "/projet", "/deep-learning", "/app/"])
 def test_each_page_and_its_links_answer(client, path):
     page = client.get(path)
     assert "pas un dispositif médical" in page.text
     links = set(re.findall(r'(?:href|src)="([^":]+)"', page.text))
-    assert {"/", "/projet", "/app/"} <= links
+    assert {"/", "/projet", "/deep-learning", "/app/"} <= links
     for link in links:
         file = client.get(urljoin(path, link))
         assert file.status_code == 200, link

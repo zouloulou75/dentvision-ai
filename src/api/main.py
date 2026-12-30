@@ -13,7 +13,8 @@ and also answers 503 without weights.
 then answers like ``/predict``. The tooth number comes from ``/detect`` when the
 numbering weights are installed, and the user can always correct it.
 Web pages (src/api/web): ``/`` presents the idea and the team, ``/projet`` the project,
-and ``/app/`` is the tool that uses these endpoints.
+``/deep-learning`` the neural networks, and ``/app/`` is the tool that uses these
+endpoints.
 
 Radiographs are analysed one at a time: a large one takes up to 1 GB of memory, so a
 few together would stop the API. The next ones wait for their turn; when too many wait,
@@ -231,6 +232,13 @@ def home() -> FileResponse:
 @app.get("/projet", include_in_schema=False)
 def project() -> FileResponse:
     return FileResponse(WEB / "projet.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/deep-learning", include_in_schema=False)
+def deep_learning() -> FileResponse:
+    return FileResponse(
+        WEB / "deep-learning.html", headers={"Cache-Control": "no-cache"}
+    )
 
 
 @app.get("/health")
